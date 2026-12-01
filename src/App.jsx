@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
@@ -29,14 +28,37 @@ const pages = {
 
 function AppContent() {
   const [activePage, setActivePage] = useState("dashboard");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const { language } = useLanguage();
   const ActivePage = pages[activePage] || Dashboard;
 
+  const handleNavigate = (pageId) => {
+    setActivePage(pageId);
+    setSidebarOpen(false);
+  };
+
   return (
-    <div className="app-layout" dir={language === "ar" ? "rtl" : "ltr"}>
-      <Sidebar activePage={activePage} onNavigate={setActivePage} />
+    <div
+      className={`app-layout ${sidebarOpen ? "sidebar-open" : ""}`}
+      dir={language === "ar" ? "rtl" : "ltr"}
+    >
+      <Sidebar
+        activePage={activePage}
+        onNavigate={handleNavigate}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <main className="main-area">
-        <Navbar />
+        <Navbar onToggleSidebar={() => setSidebarOpen((prev) => !prev)} />
         <div className="page-content">
           <ActivePage />
         </div>

@@ -1,4 +1,3 @@
-
 import Logo from "./Logo";
 import { useLanguage } from "../LanguageContext";
 
@@ -19,7 +18,7 @@ export default function Sidebar({ activePage, onNavigate }) {
   ];
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label={isArabic ? "القائمة الجانبية" : "Sidebar Navigation"}>
       <div className="sidebar-brand">
         <Logo />
       </div>
@@ -29,17 +28,23 @@ export default function Sidebar({ activePage, onNavigate }) {
       </div>
 
       <nav className="sidebar-menu">
-        {menuItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`menu-item ${activePage === item.id ? "active" : ""}`}
-            onClick={() => onNavigate(item.id)}
-          >
-            <span className="menu-icon">{item.icon}</span>
-            <span>{item.label}</span>
-          </button>
-        ))}
+        {menuItems.map((item) => {
+          const isActive = activePage === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? "page" : undefined}
+              className={`menu-item ${isActive ? "active" : ""}`}
+              onClick={() => onNavigate(item.id)}
+            >
+              <span className="menu-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <div className="sidebar-bottom">
@@ -47,14 +52,22 @@ export default function Sidebar({ activePage, onNavigate }) {
           {isArabic ? "النظام" : "SYSTEM"}
         </div>
 
-        <button type="button" className="menu-item">
-          <span className="menu-icon">⚙</span>
-          {isArabic ? "الإعدادات" : "Settings"}
+        <button
+          type="button"
+          className={`menu-item ${activePage === "settings" ? "active" : ""}`}
+          onClick={() => onNavigate && onNavigate("settings")}
+        >
+          <span className="menu-icon" aria-hidden="true">
+            ⚙
+          </span>
+          <span>{isArabic ? "الإعدادات" : "Settings"}</span>
         </button>
 
         <div className="sidebar-version">
-          <span className="version-dot"></span>
-          NEXORA Enterprise v1.0
+          <span className="version-dot" aria-hidden="true"></span>
+          <span>
+            NEXORA Enterprise v1.0 · {isArabic ? "متصل" : "Online"}
+          </span>
         </div>
       </div>
     </aside>

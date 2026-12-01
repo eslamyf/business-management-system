@@ -1,8 +1,11 @@
-
 export default function Logo({ small = false }) {
   return (
     <div className={`brand-logo ${small ? "small" : ""}`}>
-      <svg viewBox="0 0 60 60" className="brand-symbol">
+      <svg
+        viewBox="0 0 60 60"
+        className="brand-symbol"
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id="nexoraBlue" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#20C4E8" />

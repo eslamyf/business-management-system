@@ -1,15 +1,29 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
+  --bg-page: #f4f6fa;
+  --bg-surface: #ffffff;
+  --text-primary: #14213d;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-subtle: #e2e8f0;
+  --accent-primary: #2563eb;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+
   font-family: 'Inter', 'Cairo', Arial, sans-serif;
-  color: #14213d;
-  background: #f5f7fb;
+  color: var(--text-primary);
+  background: var(--bg-page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -21,8 +35,10 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #f5f7fb;
+  background: var(--bg-page);
+  color: var(--text-primary);
   font-family: 'Inter', 'Cairo', Arial, sans-serif;
+  line-height: 1.5;
 }
 
 body:lang(ar),
@@ -30,15 +46,60 @@ body:lang(ar),
   font-family: 'Cairo', Arial, sans-serif;
 }
 
+/* تحسين وضوح النصوص الفرعية والوصف في لوحة التحكم */
+.dashboard-eyebrow {
+  color: var(--accent-primary);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.page-heading p,
+.panel-heading p,
+.stat-change,
+.inventory-info span,
+.inventory-note,
+.dashboard-footer {
+  color: var(--text-secondary);
+}
+
+.tx-subtext {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* تحسين تنسيق الأعمدة في الرسم البياني لتظهر كاملة ومرتبة */
+.chart-bar-track {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.chart-bar-fill {
+  width: 100%;
+  border-radius: 8px 8px 0 0;
+  transition: height 0.35s ease, opacity 0.2s ease;
+}
+
+.chart-bar-fill:hover {
+  opacity: 0.88;
+}
+
 button,
 input,
 select,
 textarea {
   font: inherit;
+  color: inherit;
 }
 
 button {
   cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 #root {

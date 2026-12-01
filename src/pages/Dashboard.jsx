@@ -1,4 +1,3 @@
-
 import { useMemo } from "react";
 import { useLanguage } from "../LanguageContext";
 import { useData } from "../DataContext.jsx";
@@ -17,34 +16,44 @@ export default function Dashboard() {
 
   const money = (value) =>
     `${Number(value || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     })} ${ar ? "ج.م" : "EGP"}`;
 
-  const totalSales = sales.reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
+  const totalSales = useMemo(
+    () => sales.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [sales]
   );
 
-  const totalPurchases = purchases.reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
+  const totalPurchases = useMemo(
+    () => purchases.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [purchases]
   );
 
-  const totalExpenses = expenses.reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
+  const totalExpenses = useMemo(
+    () => expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [expenses]
   );
 
-  const totalStock = products.reduce(
-    (sum, item) => sum + Number(item.stock || 0), 0
+  const totalStock = useMemo(
+    () => products.reduce((sum, item) => sum + Number(item.stock || 0), 0),
+    [products]
   );
 
-  const lowStock = products.filter(
-    (item) => Number(item.stock || 0) <= 5
+  const lowStockCount = useMemo(
+    () => products.filter((item) => Number(item.stock || 0) <= 5).length,
+    [products]
   );
 
   const today = new Date().toLocaleDateString("en-CA");
 
-  const todaySales = sales
-    .filter((item) => item.date === today)
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const todaySales = useMemo(
+    () =>
+      sales
+        .filter((item) => item.date === today)
+        .reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [sales, today]
+  );
 
   const netResult = totalSales - totalPurchases - totalExpenses;
 
@@ -56,7 +65,6 @@ export default function Dashboard() {
       date: item.date,
       amount: Number(item.amount || 0),
       type: "sale",
-      status: item.status || "Paid",
     }));
 
     const purchaseRows = purchases.map((item) => ({
@@ -66,7 +74,6 @@ export default function Dashboard() {
       date: item.date,
       amount: Number(item.amount || 0),
       type: "purchase",
-      status: item.status || "Paid",
     }));
 
     const expenseRows = expenses.map((item) => ({
@@ -76,13 +83,10 @@ export default function Dashboard() {
       date: item.date,
       amount: Number(item.amount || 0),
       type: "expense",
-      status: item.paymentMethod || "",
     }));
 
     return [...saleRows, ...purchaseRows, ...expenseRows]
-      .sort((a, b) =>
-        String(b.date || "").localeCompare(String(a.date || ""))
-      )
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
       .slice(0, 6);
   }, [sales, purchases, expenses, ar]);
 
@@ -102,17 +106,11 @@ export default function Dashboard() {
         })
         .reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
-      return {
-        month,
-        value,
-      };
+      return { month, value };
     });
   }, [sales]);
 
-  const maxSales = Math.max(
-    ...monthlySales.map((item) => item.value),
-    1
-  );
+  const maxSales = Math.max(...monthlySales.map((item) => item.value), 1);
 
   const monthNames = ar
     ? ["ينا", "فبر", "مار", "أبر", "ماي", "يون", "يول", "أغس", "سبت", "أكت", "نوف", "ديس"]
@@ -123,7 +121,14 @@ export default function Dashboard() {
 
     products.forEach((product) => {
       const name = product.category || (ar ? "أخرى" : "Other");
-      map[name] = (map[name] || 0) + Number(product.stock || 0);
+      const stock = Number(product.stock || 0);
+      if (!map[name]) {
+        map[name] = { stock: 0, low: false };
+      }
+      map[name].stock += stock;
+      if (stock <= 5) {
+        map[name].low = true;
+      }
     });
 
     return Object.entries(map).slice(0, 4);
@@ -133,7 +138,6 @@ export default function Dashboard() {
 
   const formatDate = (value) => {
     if (!value) return "—";
-
     const date = new Date(`${value}T00:00:00`);
     if (Number.isNaN(date.getTime())) return value;
 
@@ -144,58 +148,55 @@ export default function Dashboard() {
     });
   };
 
-  const activity = [
-    ...sales.map((item) => ({
-      id: `sale-${item.id}`,
-      title: ar ? "عملية بيع جديدة" : "New sale recorded",
-      description: item.customer || (ar ? "عميل" : "Customer"),
-      date: item.date,
-      icon: "↗",
-      color: "blue",
-      amount: Number(item.amount || 0),
-    })),
-    ...purchases.map((item) => ({
-      id: `purchase-${item.id}`,
-      title: ar ? "عملية شراء جديدة" : "New purchase recorded",
-      description: item.supplier || (ar ? "مورد" : "Supplier"),
-      date: item.date,
-      icon: "▤",
-      color: "purple",
-      amount: Number(item.amount || 0),
-    })),
-    ...expenses.map((item) => ({
-      id: `expense-${item.id}`,
-      title: ar ? "مصروف جديد" : "New expense recorded",
-      description: item.title || "",
-      date: item.date,
-      icon: "−",
-      color: "cyan",
-      amount: Number(item.amount || 0),
-    })),
-  ]
-    .sort((a, b) =>
-      String(b.date || "").localeCompare(String(a.date || ""))
-    )
-    .slice(0, 4);
+  const activity = useMemo(() => {
+    return [
+      ...sales.map((item) => ({
+        id: `sale-${item.id}`,
+        title: ar ? "عملية بيع جديدة" : "New sale recorded",
+        description:
+          item.customer || item.productName || (ar ? "فاتورة مبيعات" : "Sales invoice"),
+        date: item.date,
+        icon: "↗",
+        color: "blue",
+        amount: Number(item.amount || 0),
+      })),
+      ...purchases.map((item) => ({
+        id: `purchase-${item.id}`,
+        title: ar ? "عملية شراء جديدة" : "New purchase recorded",
+        description:
+          item.supplier || item.productName || (ar ? "فاتورة مشتريات" : "Purchase invoice"),
+        date: item.date,
+        icon: "▤",
+        color: "purple",
+        amount: Number(item.amount || 0),
+      })),
+      ...expenses.map((item) => ({
+        id: `expense-${item.id}`,
+        title: ar ? "مصروف جديد" : "New expense recorded",
+        description: item.title || item.category || (ar ? "بند مصروفات" : "Expense item"),
+        date: item.date,
+        icon: "−",
+        color: "cyan",
+        amount: Number(item.amount || 0),
+      })),
+    ]
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
+      .slice(0, 4);
+  }, [sales, purchases, expenses, ar]);
 
   return (
     <div className="dashboard-page">
-
       {/* Header */}
       <div className="page-heading">
         <div>
           <span className="dashboard-eyebrow">
             {ar ? "نظرة عامة على النشاط" : "BUSINESS OVERVIEW"}
           </span>
-
-          <h1>
-            {ar ? "مرحباً بعودتك 👋" : "Welcome back! 👋"}
-          </h1>
-
+          <h1>{ar ? "مرحباً بعودتك 👋" : "Welcome back! 👋"}</h1>
           <p>
             {ar
-              ? "إليك ملخص أداء نشاطك التجاري اليوم."
-              : "Here's your business performance at a glance."}
+              ? "إليك ملخص أداء نشاطك التجاري بالجنيه المصري اليوم."
+              : "Here's your business performance in EGP at a glance."}
           </p>
         </div>
 
@@ -211,14 +212,13 @@ export default function Dashboard() {
 
       {/* Statistics */}
       <div className="stats-grid">
-
         <div className="stat-card">
           <div className="stat-icon blue">♙</div>
           <div className="stat-content">
             <p>{ar ? "إجمالي العملاء" : "Total Customers"}</p>
             <h2>{customers.length.toLocaleString()}</h2>
             <span className="stat-change">
-              {ar ? "عدد العملاء المسجلين" : "Registered customers"}
+              {ar ? "العملاء النشطون بالنظام" : "Registered customers"}
             </span>
           </div>
         </div>
@@ -240,7 +240,8 @@ export default function Dashboard() {
             <p>{ar ? "إجمالي المبيعات" : "Total Sales"}</p>
             <h2>{money(totalSales)}</h2>
             <span className="stat-change">
-              {sales.length} {ar ? "فاتورة بيع" : "sales invoices"}
+              {sales.length.toLocaleString()}{" "}
+              {ar ? "فاتورة بيع" : "sales invoices"}
             </span>
           </div>
         </div>
@@ -251,7 +252,8 @@ export default function Dashboard() {
             <p>{ar ? "إجمالي المشتريات" : "Total Purchases"}</p>
             <h2>{money(totalPurchases)}</h2>
             <span className="stat-change">
-              {purchases.length} {ar ? "فاتورة شراء" : "purchase invoices"}
+              {purchases.length.toLocaleString()}{" "}
+              {ar ? "فاتورة شراء" : "purchase invoices"}
             </span>
           </div>
         </div>
@@ -259,20 +261,17 @@ export default function Dashboard() {
 
       {/* Main Analytics */}
       <div className="dashboard-grid">
-
         <section className="panel">
           <div className="panel-heading">
             <div>
               <h3>{ar ? "تحليل المبيعات" : "Sales Overview"}</h3>
               <p>
                 {ar
-                  ? "حركة المبيعات خلال السنة الحالية"
-                  : "Monthly sales performance this year"}
+                  ? "حركة المبيعات الشهرية بالجنيه المصري خلال العام الحالي"
+                  : "Monthly sales in EGP this year"}
               </p>
             </div>
-            <span className="live-indicator">
-              ● {new Date().getFullYear()}
-            </span>
+            <span className="live-indicator">● {new Date().getFullYear()}</span>
           </div>
 
           <div className="chart-summary">
@@ -293,9 +292,9 @@ export default function Dashboard() {
                     <div
                       className="chart-bar-fill"
                       style={{
-                        height: `${(item.value / maxSales) * 100}%`,
+                        height: `${Math.max((item.value / maxSales) * 100, item.value > 0 ? 8 : 2)}%`,
                       }}
-                      title={money(item.value)}
+                      title={`${monthNames[item.month]}: ${money(item.value)}`}
                     />
                   </div>
                   <span>{monthNames[item.month]}</span>
@@ -310,13 +309,9 @@ export default function Dashboard() {
           <div className="panel-heading">
             <div>
               <h3>{ar ? "آخر النشاطات" : "Recent Activity"}</h3>
-              <p>
-                {ar ? "أحدث العمليات في النظام" : "Latest business operations"}
-              </p>
+              <p>{ar ? "أحدث العمليات في النظام" : "Latest business operations"}</p>
             </div>
-            <span className="live-indicator">
-              ● {ar ? "محدث" : "Updated"}
-            </span>
+            <span className="live-indicator">● {ar ? "محدث" : "Updated"}</span>
           </div>
 
           {activity.length === 0 ? (
@@ -326,9 +321,7 @@ export default function Dashboard() {
           ) : (
             activity.map((item) => (
               <div className="activity-item" key={item.id}>
-                <div className={`activity-icon ${item.color}`}>
-                  {item.icon}
-                </div>
+                <div className={`activity-icon ${item.color}`}>{item.icon}</div>
                 <div>
                   <strong>{item.title}</strong>
                   <p>{item.description}</p>
@@ -344,7 +337,6 @@ export default function Dashboard() {
 
       {/* Bottom Sections */}
       <div className="dashboard-bottom-grid">
-
         <section className="panel">
           <div className="panel-heading">
             <div>
@@ -362,7 +354,7 @@ export default function Dashboard() {
               <thead>
                 <tr>
                   <th>{ar ? "النوع" : "Type"}</th>
-                  <th>{ar ? "الاسم" : "Name"}</th>
+                  <th>{ar ? "الاسم / البيان" : "Name / Details"}</th>
                   <th>{ar ? "التاريخ" : "Date"}</th>
                   <th>{ar ? "القيمة" : "Amount"}</th>
                 </tr>
@@ -380,20 +372,32 @@ export default function Dashboard() {
                     <tr key={`${item.type}-${item.id}-${index}`}>
                       <td>
                         {item.type === "sale"
-                          ? ar ? "بيع" : "Sale"
+                          ? ar
+                            ? "بيع"
+                            : "Sale"
                           : item.type === "purchase"
-                            ? ar ? "شراء" : "Purchase"
-                            : ar ? "مصروف" : "Expense"}
+                            ? ar
+                              ? "شراء"
+                              : "Purchase"
+                            : ar
+                              ? "مصروف"
+                              : "Expense"}
                       </td>
                       <td>
                         <strong>{item.name}</strong>
+                        {item.description ? (
+                          <div className="tx-subtext">{item.description}</div>
+                        ) : null}
                       </td>
                       <td>{formatDate(item.date)}</td>
-                      <td className={
-                        item.type === "sale"
-                          ? "amount-positive"
-                          : "amount-negative"
-                      }>
+                      <td
+                        className={
+                          item.type === "sale"
+                            ? "amount-positive"
+                            : "amount-negative"
+                        }
+                      >
+                        {item.type === "sale" ? "+" : "-"}
                         {money(item.amount)}
                       </td>
                     </tr>
@@ -409,13 +413,11 @@ export default function Dashboard() {
           <div className="panel-heading">
             <div>
               <h3>{ar ? "حالة المخزون" : "Inventory Status"}</h3>
-              <p>
-                {ar ? "توزيع المنتجات حسب التصنيف" : "Products by category"}
-              </p>
+              <p>{ar ? "توزيع المنتجات حسب التصنيف" : "Products by category"}</p>
             </div>
 
             <span className="alert-count">
-              {lowStock.length} {ar ? "منخفض" : "Low"}
+              {lowStockCount} {ar ? "منخفض" : "Low"}
             </span>
           </div>
 
@@ -424,17 +426,25 @@ export default function Dashboard() {
               {ar ? "لم تتم إضافة منتجات بعد." : "No products added yet."}
             </div>
           ) : (
-            categories.map(([name, quantity], index) => (
+            categories.map(([name, info], index) => (
               <div className="inventory-item" key={name}>
                 <div className="inventory-info">
                   <strong>{name}</strong>
                   <span>
-                    {quantity.toLocaleString()} {ar ? "وحدة" : "units"}
+                    {info.stock.toLocaleString()} {ar ? "وحدة" : "units"}
                   </span>
                 </div>
 
-                <span className={`stock-warning ${categoryColors[index]}`}>
-                  {ar ? "متوفر" : "Available"}
+                <span
+                  className={`stock-warning ${info.low ? "orange" : categoryColors[index]}`}
+                >
+                  {info.low
+                    ? ar
+                      ? "كمية منخفضة"
+                      : "Low stock"
+                    : ar
+                      ? "متوفر"
+                      : "Available"}
                 </span>
               </div>
             ))
@@ -443,23 +453,30 @@ export default function Dashboard() {
           <div className="inventory-item">
             <div className="inventory-info">
               <strong>{ar ? "نتيجة النشاط" : "Business Result"}</strong>
-              <span>{ar ? "المبيعات - المشتريات - المصروفات" : "Sales - Purchases - Expenses"}</span>
+              <span>
+                {ar
+                  ? `المبيعات - المشتريات - المصروفات (${money(totalExpenses)})`
+                  : `Sales - Purchases - Expenses (${money(totalExpenses)})`}
+              </span>
             </div>
-            <strong className={netResult >= 0 ? "amount-positive" : "amount-negative"}>
+            <strong
+              className={netResult >= 0 ? "amount-positive" : "amount-negative"}
+            >
               {money(netResult)}
             </strong>
           </div>
 
           <p className="inventory-note">
             {ar
-              ? "النتيجة تقديرية وفق البيانات المسجلة في النظام."
-              : "Estimated result based on recorded system data."}
+              ? "النتيجة تقديرية بالجنيه المصري وفق البيانات المسجلة في النظام."
+              : "Estimated result in EGP based on recorded system data."}
           </p>
         </section>
       </div>
 
       <footer className="dashboard-footer">
-        © {new Date().getFullYear()} NEXORA. {ar ? "جميع الحقوق محفوظة." : "All rights reserved."}
+        © {new Date().getFullYear()} NEXORA.{" "}
+        {ar ? "جميع الحقوق محفوظة." : "All rights reserved."}
       </footer>
     </div>
   );
