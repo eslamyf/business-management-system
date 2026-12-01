@@ -1,7 +1,7 @@
 import Logo from "./Logo";
 import { useLanguage } from "../LanguageContext";
 
-export default function Sidebar({ activePage, onNavigate }) {
+export default function Sidebar({ activePage, onNavigate, isOpen = false }) {
   const { language } = useLanguage();
   const isArabic = language === "ar";
 
@@ -18,7 +18,10 @@ export default function Sidebar({ activePage, onNavigate }) {
   ];
 
   return (
-    <aside className="sidebar" aria-label={isArabic ? "القائمة الجانبية" : "Sidebar Navigation"}>
+    <aside
+      className={`sidebar ${isOpen ? "open" : ""}`}
+      aria-label={isArabic ? "القائمة الجانبية" : "Sidebar Navigation"}
+    >
       <div className="sidebar-brand">
         <Logo />
       </div>
