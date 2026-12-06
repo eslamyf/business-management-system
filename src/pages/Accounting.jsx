@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { useLanguage } from "../LanguageContext";
-import { useData } from "../DataContext.jsx";
+import { useCallback, useMemo, useState } from "react";
+import { useLanguage } from "../context/languageContext";
+import { useData } from "../context/dataContext";
+import { formatLocalizedMoney } from "../utils/formatters";
 
 export default function Accounting() {
   const { language } = useLanguage();
@@ -11,35 +12,54 @@ export default function Accounting() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
-  const totalSales = sales.reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
-  );
+  const {
+    totalSales,
+    paidSales,
+    pendingSales,
+    totalPurchases,
+    paidPurchases,
+    pendingPurchases,
+    totalExpenses,
+    preliminaryProfit,
+  } = useMemo(() => {
+    let salesSum = 0;
+    let paidSalesSum = 0;
+    let pendingSalesSum = 0;
 
-  const totalPurchases = purchases.reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
-  );
+    for (const item of sales) {
+      const amount = Number(item.amount || 0);
+      salesSum += amount;
+      if (item.status === "Paid") paidSalesSum += amount;
+      else if (item.status === "Pending") pendingSalesSum += amount;
+    }
 
-  const totalExpenses = expenses.reduce(
-    (sum, item) => sum + Number(item.amount || 0), 0
-  );
+    let purchasesSum = 0;
+    let paidPurchasesSum = 0;
+    let pendingPurchasesSum = 0;
 
-  const paidSales = sales
-    .filter((item) => item.status === "Paid")
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    for (const item of purchases) {
+      const amount = Number(item.amount || 0);
+      purchasesSum += amount;
+      if (item.status === "Paid") paidPurchasesSum += amount;
+      else if (item.status === "Pending") pendingPurchasesSum += amount;
+    }
 
-  const pendingSales = sales
-    .filter((item) => item.status === "Pending")
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    let expensesSum = 0;
+    for (const item of expenses) {
+      expensesSum += Number(item.amount || 0);
+    }
 
-  const paidPurchases = purchases
-    .filter((item) => item.status === "Paid")
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-
-  const pendingPurchases = purchases
-    .filter((item) => item.status === "Pending")
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-
-  const preliminaryProfit = totalSales - totalPurchases - totalExpenses;
+    return {
+      totalSales: salesSum,
+      paidSales: paidSalesSum,
+      pendingSales: pendingSalesSum,
+      totalPurchases: purchasesSum,
+      paidPurchases: paidPurchasesSum,
+      pendingPurchases: pendingPurchasesSum,
+      totalExpenses: expensesSum,
+      preliminaryProfit: salesSum - purchasesSum - expensesSum,
+    };
+  }, [sales, purchases, expenses]);
 
   const transactions = useMemo(() => {
     const salesRows = sales.map((item) => ({
@@ -78,84 +98,105 @@ export default function Accounting() {
   }, [sales, purchases, expenses, ar]);
 
   const filteredTransactions = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return transactions.filter((item) => {
       const matchesSearch =
+        !query ||
         `${item.id} ${item.name} ${item.description}`
           .toLowerCase()
-          .includes(search.toLowerCase());
+          .includes(query);
 
       return matchesSearch && (filter === "all" || item.type === filter);
     });
   }, [transactions, search, filter]);
 
-  const formatMoney = (value) =>
-    `${Number(value || 0).toLocaleString("en-US", {
-      maximumFractionDigits: 2,
-    })} ${ar ? "ج.م" : "EGP"}`;
+  const formatMoney = useCallback(
+    (value) => formatLocalizedMoney(value, ar),
+    [ar]
+  );
 
-  const paymentLabel = (method) => {
-    if (!method) return ar ? "غير محدد" : "Not specified";
+  const paymentLabel = useCallback(
+    (method) => {
+      if (!method) return ar ? "غير محدد" : "Not specified";
 
-    const labels = {
-      Cash: ar ? "نقدي" : "Cash",
-      Card: ar ? "بطاقة" : "Card",
-      "Bank Transfer": ar ? "تحويل بنكي" : "Bank Transfer",
-    };
+      const labels = {
+        Cash: ar ? "نقدي" : "Cash",
+        Card: ar ? "بطاقة" : "Card",
+        "Bank Transfer": ar ? "تحويل بنكي" : "Bank Transfer",
+      };
 
-    return labels[method] || method;
-  };
+      return labels[method] || method;
+    },
+    [ar]
+  );
 
-  const statCards = [
-    {
-      icon: "↗",
-      tone: "blue",
-      label: ar ? "إجمالي المبيعات" : "Total Sales",
-      value: totalSales,
-      note: ar ? `${sales.length} عملية بيع` : `${sales.length} sales`,
-    },
-    {
-      icon: "✓",
-      tone: "green",
-      label: ar ? "المبيعات المحصلة" : "Collected Sales",
-      value: paidSales,
-      note: ar ? "مبالغ تم تحصيلها" : "Payments collected",
-    },
-    {
-      icon: "◷",
-      tone: "purple",
-      label: ar ? "مستحقات العملاء" : "Customer Receivables",
-      value: pendingSales,
-      note: ar ? "مبيعات لم يتم تحصيلها" : "Sales not collected",
-    },
-    {
-      icon: "↘",
-      tone: "orange",
-      label: ar ? "إجمالي المشتريات" : "Total Purchases",
-      value: totalPurchases,
-      note: ar ? `${purchases.length} فاتورة شراء` : `${purchases.length} purchases`,
-    },
-    {
-      icon: "✓",
-      tone: "green",
-      label: ar ? "المشتريات المدفوعة" : "Paid Purchases",
-      value: paidPurchases,
-      note: ar ? "تم سدادها للموردين" : "Paid to suppliers",
-    },
-    {
-      icon: "◷",
-      tone: "purple",
-      label: ar ? "مشتريات معلقة" : "Pending Purchases",
-      value: pendingPurchases,
-      note: ar ? "مبالغ لم يتم سدادها" : "Awaiting payment",
-    },
-    {
-      icon: "−",
-      tone: "orange",
-      label: ar ? "إجمالي المصروفات" : "Total Expenses",
-      value: totalExpenses,
-      note: ar ? `${expenses.length} مصروف مسجل` : `${expenses.length} expenses`,
-    },
-  ];
+  const statCards = useMemo(
+    () => [
+      {
+        icon: "fa-solid fa-arrow-trend-up",
+        tone: "blue",
+        label: ar ? "إجمالي المبيعات" : "Total Sales",
+        value: totalSales,
+        note: ar ? `${sales.length} عملية بيع` : `${sales.length} sales`,
+      },
+      {
+        icon: "fa-solid fa-circle-check",
+        tone: "green",
+        label: ar ? "المبيعات المحصلة" : "Collected Sales",
+        value: paidSales,
+        note: ar ? "مبالغ تم تحصيلها" : "Payments collected",
+      },
+      {
+        icon: "fa-solid fa-clock",
+        tone: "purple",
+        label: ar ? "مستحقات العملاء" : "Customer Receivables",
+        value: pendingSales,
+        note: ar ? "مبيعات لم يتم تحصيلها" : "Sales not collected",
+      },
+      {
+        icon: "fa-solid fa-cart-shopping",
+        tone: "orange",
+        label: ar ? "إجمالي المشتريات" : "Total Purchases",
+        value: totalPurchases,
+        note: ar ? `${purchases.length} فاتورة شراء` : `${purchases.length} purchases`,
+      },
+      {
+        icon: "fa-solid fa-circle-check",
+        tone: "green",
+        label: ar ? "المشتريات المدفوعة" : "Paid Purchases",
+        value: paidPurchases,
+        note: ar ? "تم سدادها للموردين" : "Paid to suppliers",
+      },
+      {
+        icon: "fa-solid fa-hourglass-half",
+        tone: "purple",
+        label: ar ? "مشتريات معلقة" : "Pending Purchases",
+        value: pendingPurchases,
+        note: ar ? "مبالغ لم يتم سدادها" : "Awaiting payment",
+      },
+      {
+        icon: "fa-solid fa-wallet",
+        tone: "orange",
+        label: ar ? "إجمالي المصروفات" : "Total Expenses",
+        value: totalExpenses,
+        note: ar ? `${expenses.length} مصروف مسجل` : `${expenses.length} expenses`,
+      },
+    ],
+    [
+      ar,
+      totalSales,
+      sales.length,
+      paidSales,
+      pendingSales,
+      totalPurchases,
+      purchases.length,
+      paidPurchases,
+      pendingPurchases,
+      totalExpenses,
+      expenses.length,
+    ]
+  );
 
   return (
     <div className="accounting-page">
@@ -181,7 +222,7 @@ export default function Accounting() {
         {statCards.map((card) => (
           <div className="stat-card accounting-stat-card" key={card.label}>
             <div className={`accounting-stat-icon ${card.tone}`}>
-              {card.icon}
+              <i className={card.icon} aria-hidden="true" />
             </div>
 
             <div>
@@ -263,7 +304,7 @@ export default function Accounting() {
 
           <div className="accounting-table-tools">
             <div className="accounting-search">
-              <span>⌕</span>
+              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
 
               <input
                 value={search}
@@ -278,6 +319,7 @@ export default function Accounting() {
               className="accounting-filter"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
+              aria-label={ar ? "تصفية العمليات" : "Filter transactions"}
             >
               <option value="all">
                 {ar ? "كل العمليات" : "All Transactions"}
@@ -356,7 +398,7 @@ export default function Accounting() {
               ) : (
                 <tr>
                   <td colSpan="7" className="accounting-empty">
-                    <span>▤</span>
+                    <span><i className="fa-solid fa-file-invoice-dollar" aria-hidden="true" /></span>
 
                     <strong>
                       {ar ? "لا توجد عمليات مطابقة" : "No matching transactions"}

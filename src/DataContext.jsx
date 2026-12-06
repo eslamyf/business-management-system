@@ -1,57 +1,13 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import API from "./api/axios";
+import { DataContext, useData } from "./context/dataContext";
+import { useAuth } from "./context/authContext";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+// eslint-disable-next-line react-refresh/only-export-components
+export { useData };
 
-const DataContext = createContext(null);
-
-const STORAGE_KEY = "nexora-data";
-
-const initialCustomers = [
-  {
-    id: 1,
-    name: "Ahmed Mohamed",
-    email: "ahmed@gmail.com",
-    phone: "01012345678",
-    address: "",
-    orders: 12,
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Sara Ali",
-    email: "sara@gmail.com",
-    phone: "01123456789",
-    address: "",
-    orders: 8,
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Omar Hassan",
-    email: "omar@gmail.com",
-    phone: "01234567890",
-    address: "",
-    orders: 3,
-    status: "Inactive",
-  },
-  {
-    id: 4,
-    name: "Mona Ibrahim",
-    email: "mona@gmail.com",
-    phone: "01512345678",
-    address: "",
-    orders: 15,
-    status: "Active",
-  },
-];
-
-const defaultData = {
-  customers: initialCustomers,
+const EMPTY_DATA = {
+  customers: [],
   products: [],
   sales: [],
   purchases: [],
@@ -59,107 +15,285 @@ const defaultData = {
   stockMovements: [],
   returns: [],
   transactions: [],
+  settings: null,
 };
 
-function loadData() {
-  try {
-    const savedData = localStorage.getItem(STORAGE_KEY);
-
-    if (!savedData) {
-      return defaultData;
-    }
-
-    const parsed = JSON.parse(savedData);
-
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return defaultData;
-    }
-
-    return {
-      customers: Array.isArray(parsed.customers)
-        ? parsed.customers
-        : initialCustomers,
-      products: Array.isArray(parsed.products) ? parsed.products : [],
-      sales: Array.isArray(parsed.sales) ? parsed.sales : [],
-      purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
-      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-      stockMovements: Array.isArray(parsed.stockMovements)
-        ? parsed.stockMovements
-        : [],
-      returns: Array.isArray(parsed.returns) ? parsed.returns : [],
-      transactions: Array.isArray(parsed.transactions)
-        ? parsed.transactions
-        : [],
-    };
-  } catch (error) {
-    console.error("Error loading NEXORA data:", error);
-    return defaultData;
-  }
-}
-
 export function DataProvider({ children }) {
-  const [data, setData] = useState(loadData);
+  const { isAuthenticated } = useAuth();
+  const [data, setData] = useState(EMPTY_DATA);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const fetchBootstrap = useCallback(async () => {
+    const { data: payload } = await API.get("/bootstrap");
+    return {
+      customers: Array.isArray(payload.customers) ? payload.customers : [],
+      products: Array.isArray(payload.products) ? payload.products : [],
+      sales: Array.isArray(payload.sales) ? payload.sales : [],
+      purchases: Array.isArray(payload.purchases) ? payload.purchases : [],
+      expenses: Array.isArray(payload.expenses) ? payload.expenses : [],
+      stockMovements: Array.isArray(payload.stockMovements) ? payload.stockMovements : [],
+      returns: Array.isArray(payload.returns) ? payload.returns : [],
+      transactions: Array.isArray(payload.transactions) ? payload.transactions : [],
+      settings: payload.settings || null,
+    };
+  }, []);
+
+  const refreshData = useCallback(async () => {
+    if (!isAuthenticated) {
+      setData(EMPTY_DATA);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const next = await fetchBootstrap();
+      setData(next);
+    } catch (err) {
+      setError(err.message || "Failed to load data");
+    } finally {
+      setLoading(false);
+    }
+  }, [isAuthenticated, fetchBootstrap]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (error) {
-      console.error("Error saving NEXORA data:", error);
+    let active = true;
+
+    if (!isAuthenticated) {
+      return undefined;
     }
-  }, [data]);
 
-  const createSetter = useCallback(
-    (key) => (value) => {
-      setData((current) => ({
-        ...current,
-        [key]:
-          typeof value === "function"
-            ? value(current[key])
-            : value,
-      }));
+    fetchBootstrap()
+      .then((next) => {
+        if (active) {
+          setData(next);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err.message || "Failed to load data");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, fetchBootstrap]);
+
+  // Customers CRUD
+  const createCustomer = useCallback(async (payload) => {
+    const { data: res } = await API.post("/customers", payload);
+    setData((prev) => ({ ...prev, customers: [res.customer, ...prev.customers] }));
+    return res.customer;
+  }, []);
+
+  const updateCustomer = useCallback(async (id, payload) => {
+    const { data: res } = await API.put(`/customers/${id}`, payload);
+    setData((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) => (c.id === id ? res.customer : c)),
+    }));
+    return res.customer;
+  }, []);
+
+  const deleteCustomer = useCallback(async (id) => {
+    await API.delete(`/customers/${id}`);
+    setData((prev) => ({
+      ...prev,
+      customers: prev.customers.filter((c) => c.id !== id),
+    }));
+  }, []);
+
+  const getCustomerDetails = useCallback(async (id) => {
+    const { data: res } = await API.get(`/customers/${id}`);
+    return res;
+  }, []);
+
+  // Products CRUD
+  const createProduct = useCallback(async (payload) => {
+    const { data: res } = await API.post("/products", payload);
+    setData((prev) => ({
+      ...prev,
+      products: [res.product, ...prev.products],
+      stockMovements: res.movement
+        ? [res.movement, ...prev.stockMovements]
+        : prev.stockMovements,
+    }));
+    return res.product;
+  }, []);
+
+  const updateProduct = useCallback(async (id, payload) => {
+    const { data: res } = await API.put(`/products/${id}`, payload);
+    setData((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id === id ? res.product : p)),
+      stockMovements: res.movement
+        ? [res.movement, ...prev.stockMovements]
+        : prev.stockMovements,
+    }));
+    return res.product;
+  }, []);
+
+  const deleteProduct = useCallback(async (id) => {
+    await API.delete(`/products/${id}`);
+    setData((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  // Sales CRUD (refreshes full state to keep stock, movements, customer orders, and treasury 100% synced)
+  const createSale = useCallback(
+    async (payload) => {
+      const { data: res } = await API.post("/sales", payload);
+      await refreshData();
+      return res.sale;
     },
-    []
+    [refreshData]
   );
 
-  const value = {
-    customers: data.customers,
-    setCustomers: createSetter("customers"),
-
-    products: data.products,
-    setProducts: createSetter("products"),
-
-    sales: data.sales,
-    setSales: createSetter("sales"),
-
-    purchases: data.purchases,
-    setPurchases: createSetter("purchases"),
-
-    expenses: data.expenses,
-    setExpenses: createSetter("expenses"),
-
-    stockMovements: data.stockMovements,
-    setStockMovements: createSetter("stockMovements"),
-
-    returns: data.returns,
-    setReturns: createSetter("returns"),
-
-    transactions: data.transactions,
-    setTransactions: createSetter("transactions"),
-  };
-
-  return (
-    <DataContext.Provider value={value}>
-      {children}
-    </DataContext.Provider>
+  const updateSale = useCallback(
+    async (id, payload) => {
+      const { data: res } = await API.put(`/sales/${id}`, payload);
+      await refreshData();
+      return res.sale;
+    },
+    [refreshData]
   );
-}
 
-export function useData() {
-  const context = useContext(DataContext);
+  const deleteSale = useCallback(
+    async (id) => {
+      await API.delete(`/sales/${id}`);
+      await refreshData();
+    },
+    [refreshData]
+  );
 
-  if (!context) {
-    throw new Error("useData must be used inside DataProvider");
-  }
+  // Purchases CRUD
+  const createPurchase = useCallback(
+    async (payload) => {
+      const { data: res } = await API.post("/purchases", payload);
+      await refreshData();
+      return res.purchase;
+    },
+    [refreshData]
+  );
 
-  return context;
+  const updatePurchase = useCallback(
+    async (id, payload) => {
+      const { data: res } = await API.put(`/purchases/${id}`, payload);
+      await refreshData();
+      return res.purchase;
+    },
+    [refreshData]
+  );
+
+  const deletePurchase = useCallback(
+    async (id) => {
+      await API.delete(`/purchases/${id}`);
+      await refreshData();
+    },
+    [refreshData]
+  );
+
+  // Returns
+  const createReturn = useCallback(
+    async (payload) => {
+      const { data: res } = await API.post("/returns", payload);
+      await refreshData();
+      return res.returnRecord;
+    },
+    [refreshData]
+  );
+
+  // Expenses CRUD
+  const createExpense = useCallback(async (payload) => {
+    const { data: res } = await API.post("/expenses", payload);
+    setData((prev) => ({ ...prev, expenses: [res.expense, ...prev.expenses] }));
+    return res.expense;
+  }, []);
+
+  const updateExpense = useCallback(async (id, payload) => {
+    const { data: res } = await API.put(`/expenses/${id}`, payload);
+    setData((prev) => ({
+      ...prev,
+      expenses: prev.expenses.map((e) => (e.id === id ? res.expense : e)),
+    }));
+    return res.expense;
+  }, []);
+
+  const deleteExpense = useCallback(async (id) => {
+    await API.delete(`/expenses/${id}`);
+    setData((prev) => ({
+      ...prev,
+      expenses: prev.expenses.filter((e) => e.id !== id),
+    }));
+  }, []);
+
+  // Settings
+  const updateSettings = useCallback(async (payload) => {
+    const { data: res } = await API.put("/settings", payload);
+    setData((prev) => ({ ...prev, settings: res.settings }));
+    return res.settings;
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      ...data,
+      loading,
+      error,
+      refreshData,
+      createCustomer,
+      updateCustomer,
+      deleteCustomer,
+      getCustomerDetails,
+      createProduct,
+      updateProduct,
+      deleteProduct,
+      createSale,
+      updateSale,
+      deleteSale,
+      createPurchase,
+      updatePurchase,
+      deletePurchase,
+      createReturn,
+      createExpense,
+      updateExpense,
+      deleteExpense,
+      updateSettings,
+    }),
+    [
+      data,
+      loading,
+      error,
+      refreshData,
+      createCustomer,
+      updateCustomer,
+      deleteCustomer,
+      getCustomerDetails,
+      createProduct,
+      updateProduct,
+      deleteProduct,
+      createSale,
+      updateSale,
+      deleteSale,
+      createPurchase,
+      updatePurchase,
+      deletePurchase,
+      createReturn,
+      createExpense,
+      updateExpense,
+      deleteExpense,
+      updateSettings,
+    ]
+  );
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

@@ -1,11 +1,16 @@
+import { useCallback, useMemo, useState } from "react";
+import { useLanguage } from "../context/languageContext";
+import { useData } from "../context/dataContext";
+import { useToast } from "../context/toastContext";
+import { exportStockMovementsToExcel } from "../utils/exportExcel";
 
-import { useMemo, useState } from "react";
-import * as XLSX from "xlsx";
-import { useLanguage } from "../LanguageContext";
-import { useData } from "../DataContext.jsx";
+function getAdjustmentDifference(movement) {
+  return Number(movement.stockAfter || 0) - Number(movement.stockBefore || 0);
+}
 
 export default function StockMovements() {
   const { language } = useLanguage();
+  const { showToast } = useToast();
   const ar = language === "ar";
   const { stockMovements = [] } = useData();
 
@@ -14,24 +19,27 @@ export default function StockMovements() {
   const [productFilter, setProductFilter] = useState("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   const uniqueProducts = useMemo(() => {
     const productsMap = new Map();
 
-    stockMovements.forEach((movement) => {
+    for (const movement of stockMovements) {
       if (movement.productId !== undefined && movement.productId !== null) {
         productsMap.set(
           String(movement.productId),
           movement.productName || (ar ? "منتج بدون اسم" : "Unnamed product")
         );
       }
-    });
+    }
 
     return Array.from(productsMap, ([id, name]) => ({ id, name }));
   }, [stockMovements, ar]);
 
   const filteredMovements = useMemo(() => {
-    return [...stockMovements]
+    const query = search.trim().toLowerCase();
+
+    return stockMovements
       .filter((movement) => {
         const matchesType =
           typeFilter === "ALL" || movement.type === typeFilter;
@@ -40,17 +48,19 @@ export default function StockMovements() {
           productFilter === "ALL" ||
           String(movement.productId) === productFilter;
 
-        const searchText = [
-          movement.productName,
-          movement.description,
-          movement.referenceId,
-          movement.referenceType,
-          movement.type,
-        ]
-          .join(" ")
-          .toLowerCase();
+        const matchesSearch =
+          !query ||
+          [
+            movement.productName,
+            movement.description,
+            movement.referenceId,
+            movement.referenceType,
+            movement.type,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(query);
 
-        const matchesSearch = searchText.includes(search.toLowerCase());
         const movementDate = movement.date || "";
         const matchesStartDate = !startDate || movementDate >= startDate;
         const matchesEndDate = !endDate || movementDate <= endDate;
@@ -75,60 +85,65 @@ export default function StockMovements() {
     endDate,
   ]);
 
-  const totalIn = stockMovements
-    .filter((movement) => movement.type === "IN")
-    .reduce((sum, movement) => sum + Number(movement.quantity || 0), 0);
+  const { totalIn, totalOut, totalAdjustments } = useMemo(() => {
+    let inSum = 0;
+    let outSum = 0;
+    let adjustments = 0;
 
-  const totalOut = stockMovements
-    .filter((movement) => movement.type === "OUT")
-    .reduce((sum, movement) => sum + Number(movement.quantity || 0), 0);
+    for (const movement of stockMovements) {
+      if (movement.type === "IN") {
+        inSum += Number(movement.quantity || 0);
+      } else if (movement.type === "OUT") {
+        outSum += Number(movement.quantity || 0);
+      } else if (movement.type === "ADJUSTMENT") {
+        adjustments += 1;
+      }
+    }
 
-  const totalAdjustments = stockMovements.filter(
-    (movement) => movement.type === "ADJUSTMENT"
-  ).length;
+    return { totalIn: inSum, totalOut: outSum, totalAdjustments: adjustments };
+  }, [stockMovements]);
 
-  function getAdjustmentDifference(movement) {
-    return (
-      Number(movement.stockAfter || 0) -
-      Number(movement.stockBefore || 0)
-    );
-  }
+  const getMovementLabel = useCallback(
+    (movement) => {
+      if (movement.type === "IN") return ar ? "دخول" : "IN";
+      if (movement.type === "OUT") return ar ? "خروج" : "OUT";
 
-  function getMovementLabel(movement) {
-    if (movement.type === "IN") return ar ? "دخول" : "IN";
-    if (movement.type === "OUT") return ar ? "خروج" : "OUT";
+      const difference = getAdjustmentDifference(movement);
+      const sign = difference > 0 ? "+" : "";
 
-    const difference = getAdjustmentDifference(movement);
-    const sign = difference > 0 ? "+" : "";
+      return ar
+        ? `تعديل (${sign}${difference})`
+        : `Adjustment (${sign}${difference})`;
+    },
+    [ar]
+  );
 
-    return ar
-      ? `تعديل (${sign}${difference})`
-      : `Adjustment (${sign}${difference})`;
-  }
+  const getReferenceLabel = useCallback(
+    (movement) => {
+      const referenceLabels = {
+        SALE: ar ? "بيع" : "Sale",
+        PURCHASE: ar ? "شراء" : "Purchase",
+        ADJUSTMENT: ar ? "تعديل" : "Adjustment",
+        SALE_RETURN: ar ? "مرتجع بيع" : "Sales Return",
+      };
 
-  function getReferenceLabel(movement) {
-    const referenceName =
-      movement.referenceType === "SALE"
-        ? ar ? "بيع" : "Sale"
-        : movement.referenceType === "PURCHASE"
-          ? ar ? "شراء" : "Purchase"
-          : movement.referenceType === "ADJUSTMENT"
-            ? ar ? "تعديل" : "Adjustment"
-            : "-";
+      const referenceName = referenceLabels[movement.referenceType] || "-";
 
-    return movement.referenceId
-      ? `${referenceName} #${String(movement.referenceId).slice(-6)}`
-      : referenceName;
-  }
+      return movement.referenceId
+        ? `${referenceName} #${String(movement.referenceId).slice(-6)}`
+        : referenceName;
+    },
+    [ar]
+  );
 
-  function getQuantityLabel(movement) {
+  const getQuantityLabel = useCallback((movement) => {
     if (movement.type === "ADJUSTMENT") {
       const difference = getAdjustmentDifference(movement);
       return `${difference > 0 ? "+" : ""}${difference.toLocaleString()}`;
     }
 
     return Number(movement.quantity || 0).toLocaleString();
-  }
+  }, []);
 
   function clearFilters() {
     setSearch("");
@@ -138,67 +153,29 @@ export default function StockMovements() {
     setEndDate("");
   }
 
-  function exportToExcel() {
-    if (filteredMovements.length === 0) return;
+  async function handleExportToExcel() {
+    if (filteredMovements.length === 0 || isExporting) return;
 
-    const excelData = filteredMovements.map((movement) => ({
-      [ar ? "المنتج" : "Product"]:
-        movement.productName || "-",
-
-      [ar ? "نوع الحركة" : "Movement"]:
-        getMovementLabel(movement),
-
-      [ar ? "الكمية" : "Quantity"]:
-        getQuantityLabel(movement),
-
-      [ar ? "قبل الحركة" : "Before"]:
-        Number(movement.stockBefore || 0),
-
-      [ar ? "بعد الحركة" : "After"]:
-        Number(movement.stockAfter || 0),
-
-      [ar ? "المرجع" : "Reference"]:
-        getReferenceLabel(movement),
-
-      [ar ? "التاريخ" : "Date"]:
-        movement.date || "-",
-    }));
-
-    const worksheet = XLSX.utils.json_to_sheet(excelData);
-    const workbook = XLSX.utils.book_new();
-
-    worksheet["!views"] = [
-      {
-        rightToLeft: ar,
-        showGridLines: false,
-      },
-    ];
-
-    worksheet["!cols"] = [
-      { wch: 25 },
-      { wch: 22 },
-      { wch: 14 },
-      { wch: 16 },
-      { wch: 16 },
-      { wch: 22 },
-      { wch: 18 },
-    ];
-
-    XLSX.utils.book_append_sheet(
-      workbook,
-      worksheet,
-      ar ? "حركات المخزون" : "Stock Movements"
-    );
-
-    XLSX.writeFile(
-      workbook,
-      `NEXORA-Stock-Movements-${new Date().toISOString().slice(0, 10)}.xlsx`
-    );
-  }
-
-  function formatDate(date) {
-    if (!date) return "-";
-    return date;
+    setIsExporting(true);
+    try {
+      await exportStockMovementsToExcel({
+        movements: filteredMovements,
+        isArabic: ar,
+        getMovementLabel,
+        getQuantityLabel,
+        getReferenceLabel,
+      });
+    } catch (error) {
+      console.error("Failed to export stock movements:", error);
+      showToast(
+        ar
+          ? "حدث خطأ أثناء تصدير ملف Excel."
+          : "An error occurred while exporting to Excel.",
+        "error"
+      );
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   const hasActiveFilters =
@@ -230,7 +207,7 @@ export default function StockMovements() {
 
       <div className="purchases-stats">
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon blue">⇄</div>
+          <div className="purchases-stat-icon blue"><i className="fa-solid fa-right-left" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "إجمالي الحركات" : "Total Movements"}</span>
             <h2>{stockMovements.length}</h2>
@@ -239,7 +216,7 @@ export default function StockMovements() {
         </div>
 
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon green">↓</div>
+          <div className="purchases-stat-icon green"><i className="fa-solid fa-arrow-down" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "إجمالي الدخول" : "Total Stock In"}</span>
             <h2>{totalIn.toLocaleString()}</h2>
@@ -248,7 +225,7 @@ export default function StockMovements() {
         </div>
 
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon orange">↑</div>
+          <div className="purchases-stat-icon orange"><i className="fa-solid fa-arrow-up" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "إجمالي الخروج" : "Total Stock Out"}</span>
             <h2>{totalOut.toLocaleString()}</h2>
@@ -257,7 +234,7 @@ export default function StockMovements() {
         </div>
 
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon purple">▤</div>
+          <div className="purchases-stat-icon purple"><i className="fa-solid fa-sliders" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "تعديلات المخزون" : "Stock Adjustments"}</span>
             <h2>{totalAdjustments}</h2>
@@ -278,7 +255,7 @@ export default function StockMovements() {
           </div>
 
           <div className="purchases-search-box">
-            <span>⌕</span>
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
             <input
               type="text"
               value={search}
@@ -290,8 +267,12 @@ export default function StockMovements() {
               }
             />
             {search && (
-              <button type="button" onClick={() => setSearch("")}>
-                ×
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label={ar ? "مسح البحث" : "Clear search"}
+              >
+                <i className="fa-solid fa-xmark" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -309,6 +290,7 @@ export default function StockMovements() {
           <select
             value={productFilter}
             onChange={(e) => setProductFilter(e.target.value)}
+            aria-label={ar ? "تصفية حسب المنتج" : "Filter by product"}
             style={{
               minWidth: "180px",
               padding: "9px 12px",
@@ -419,20 +401,28 @@ export default function StockMovements() {
 
           <button
             type="button"
-            onClick={exportToExcel}
-            disabled={filteredMovements.length === 0}
+            onClick={handleExportToExcel}
+            disabled={filteredMovements.length === 0 || isExporting}
             style={{
               border: "none",
               background: "#16a34a",
               color: "#fff",
               borderRadius: "8px",
               padding: "10px 14px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "7px",
               cursor:
-                filteredMovements.length === 0 ? "not-allowed" : "pointer",
-              opacity: filteredMovements.length === 0 ? 0.5 : 1,
+                filteredMovements.length === 0 || isExporting
+                  ? "not-allowed"
+                  : "pointer",
+              opacity: filteredMovements.length === 0 || isExporting ? 0.5 : 1,
             }}
           >
-            ↓ {ar ? "تصدير Excel" : "Export Excel"}
+            <i className="fa-solid fa-file-excel" aria-hidden="true" />
+            {isExporting
+              ? ar ? "جاري التصدير..." : "Exporting..."
+              : ar ? "تصدير Excel" : "Export Excel"}
           </button>
         </div>
 
@@ -493,13 +483,13 @@ export default function StockMovements() {
 
                     <td>{getReferenceLabel(movement)}</td>
 
-                    <td>{formatDate(movement.date)}</td>
+                    <td>{movement.date || "-"}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
                   <td colSpan="7" className="purchases-empty">
-                    <span>⇄</span>
+                    <span><i className="fa-solid fa-right-left" aria-hidden="true" /></span>
                     <strong>
                       {hasActiveFilters
                         ? ar ? "لا توجد نتائج" : "No results found"

@@ -1,26 +1,28 @@
+const env = require("./config/env");
+const { connectDB, disconnectDB } = require("./config/db");
+const createApp = require("./app");
 
-const express = require("express");
-const cors = require("cors");
+async function start() {
+  await connectDB();
 
-const app = express();
+  const app = createApp();
+  const server = app.listen(env.PORT, () => {
+    console.log(`NEXORA API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  });
 
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
+  async function shutdown(signal) {
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+    server.close(async () => {
+      await disconnectDB();
+      process.exit(0);
+    });
+  }
 
-app.use(express.json());
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
 
-// Test route
-app.get("/", (req, res) => {
-  res.send("Backend is running successfully!");
-});
-
-// Customers route
-const customersRoutes = require("./routes/customers");
-app.use("/api/customers", customersRoutes);
-
-const PORT = 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+start().catch((error) => {
+  console.error("Failed to start NEXORA backend:", error);
+  process.exit(1);
 });

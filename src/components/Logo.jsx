@@ -1,4 +1,8 @@
-export default function Logo({ small = false }) {
+import { memo, useId } from "react";
+
+function Logo({ small = false }) {
+  const gradientId = useId();
+
   return (
     <div className={`brand-logo ${small ? "small" : ""}`}>
       <svg
@@ -7,7 +11,7 @@ export default function Logo({ small = false }) {
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="nexoraBlue" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#20C4E8" />
             <stop offset="100%" stopColor="#1769FF" />
           </linearGradient>
@@ -16,7 +20,7 @@ export default function Logo({ small = false }) {
         <path
           d="M12 45 V15 L48 45 V15"
           fill="none"
-          stroke="url(#nexoraBlue)"
+          stroke={`url(#${gradientId})`}
           strokeWidth="8"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -39,3 +43,5 @@ export default function Logo({ small = false }) {
     </div>
   );
 }
+
+export default memo(Logo);

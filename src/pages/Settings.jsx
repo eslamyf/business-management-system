@@ -1,0 +1,237 @@
+import { useState } from "react";
+import { useAuth } from "../context/authContext";
+import { useData } from "../context/dataContext";
+import { useLanguage } from "../context/languageContext";
+import { useToast } from "../context/toastContext";
+import { getLocalizedError } from "../utils/errorMessages";
+
+export default function Settings() {
+  const { user, updateProfile } = useAuth();
+  const { settings, updateSettings } = useData();
+  const { language } = useLanguage();
+  const { showToast } = useToast();
+  const ar = language === "ar";
+  const canEditCompany = user?.role === "admin" || user?.role === "manager";
+
+  const [profileForm, setProfileForm] = useState({
+    name: user?.name || "",
+    currentPassword: "",
+    newPassword: "",
+  });
+
+  const [companyForm, setCompanyForm] = useState(() => ({
+    companyName: settings?.companyName || "هايبر الرائد",
+    companyNameEn: settings?.companyNameEn || "HYPER ELRAED",
+    slogan: settings?.slogan || "",
+    currency: settings?.currency || "EGP",
+    lowStockThreshold: String(settings?.lowStockThreshold ?? 5),
+    taxRate: String(settings?.taxRate ?? 0),
+  }));
+
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingCompany, setSavingCompany] = useState(false);
+
+  async function handleProfileSubmit(e) {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const payload = { name: profileForm.name.trim() };
+      if (profileForm.newPassword) {
+        payload.currentPassword = profileForm.currentPassword;
+        payload.newPassword = profileForm.newPassword;
+      }
+      await updateProfile(payload);
+      setProfileForm((prev) => ({ ...prev, currentPassword: "", newPassword: "" }));
+      showToast(ar ? "تم تحديث الملف الشخصي بنجاح" : "Profile updated successfully", "success");
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر تحديث الملف الشخصي.", "Failed to update profile."), "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleCompanySubmit(e) {
+    e.preventDefault();
+    setSavingCompany(true);
+    try {
+      await updateSettings({
+        companyName: companyForm.companyName.trim(),
+        companyNameEn: companyForm.companyNameEn.trim(),
+        slogan: companyForm.slogan.trim(),
+        currency: companyForm.currency,
+        lowStockThreshold: Number(companyForm.lowStockThreshold),
+        taxRate: Number(companyForm.taxRate),
+      });
+      showToast(ar ? "تم حفظ إعدادات النظام بنجاح" : "System settings saved successfully", "success");
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر حفظ الإعدادات.", "Failed to save settings."), "error");
+    } finally {
+      setSavingCompany(false);
+    }
+  }
+
+  return (
+    <div className="settings-page">
+      <div className="page-heading">
+        <div>
+          <span className="dashboard-eyebrow">
+            {ar ? "تفضيلات النظام" : "SYSTEM PREFERENCES"}
+          </span>
+          <h1>{ar ? "الإعدادات" : "Settings"}</h1>
+          <p>
+            {ar
+              ? "إدارة حسابك الشخصي وإعدادات النشاط التجاري."
+              : "Manage your personal account and business configuration."}
+          </p>
+        </div>
+      </div>
+
+      <div className="settings-grid">
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h3>{ar ? "الملف الشخصي والأمان" : "Profile & Security"}</h3>
+              <p>
+                {ar
+                  ? `الدور الوظيفي: ${user?.role || "staff"} · ${user?.email || ""}`
+                  : `Role: ${user?.role || "staff"} · ${user?.email || ""}`}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleProfileSubmit} className="settings-form">
+            <div className="customer-form-group">
+              <label>{ar ? "الاسم بالكامل" : "Full Name"}</label>
+              <input
+                value={profileForm.name}
+                onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))}
+                required
+              />
+            </div>
+
+            <div className="customer-form-group">
+              <label>{ar ? "كلمة المرور الحالية (لتغييرها)" : "Current Password (to change)"}</label>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={profileForm.currentPassword}
+                onChange={(e) =>
+                  setProfileForm((p) => ({ ...p, currentPassword: e.target.value }))
+                }
+              />
+            </div>
+
+            <div className="customer-form-group">
+              <label>{ar ? "كلمة المرور الجديدة" : "New Password"}</label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength={6}
+                value={profileForm.newPassword}
+                onChange={(e) => setProfileForm((p) => ({ ...p, newPassword: e.target.value }))}
+              />
+            </div>
+
+            <button type="submit" className="primary-btn" disabled={savingProfile}>
+              <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
+              <span>
+                {savingProfile
+                  ? ar ? "جاري الحفظ..." : "Saving..."
+                  : ar ? "حفظ الملف الشخصي" : "Save Profile"}
+              </span>
+            </button>
+          </form>
+        </section>
+
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h3>{ar ? "إعدادات النشاط التجاري" : "Business Settings"}</h3>
+              <p>
+                {canEditCompany
+                  ? ar
+                    ? "تعديل بيانات الشركة وحد التنبيه للمخزون المنخفض."
+                    : "Configure company info and low-stock alert threshold."
+                  : ar
+                    ? "تعديل إعدادات الشركة متاح للمديرين فقط."
+                    : "Only admins and managers can edit company settings."}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleCompanySubmit} className="settings-form">
+            <div className="customer-form-group">
+              <label>{ar ? "اسم النشاط (عربي)" : "Company Name (Arabic)"}</label>
+              <input
+                value={companyForm.companyName}
+                onChange={(e) => setCompanyForm((p) => ({ ...p, companyName: e.target.value }))}
+                disabled={!canEditCompany}
+                required
+              />
+            </div>
+
+            <div className="customer-form-group">
+              <label>{ar ? "اسم النشاط (إنجليزي)" : "Company Name (English)"}</label>
+              <input
+                value={companyForm.companyNameEn}
+                onChange={(e) => setCompanyForm((p) => ({ ...p, companyNameEn: e.target.value }))}
+                disabled={!canEditCompany}
+                required
+              />
+            </div>
+
+            <div className="customer-form-group">
+              <label>{ar ? "الشعار النصي" : "Slogan"}</label>
+              <input
+                value={companyForm.slogan}
+                onChange={(e) => setCompanyForm((p) => ({ ...p, slogan: e.target.value }))}
+                disabled={!canEditCompany}
+              />
+            </div>
+
+            <div className="product-form-row">
+              <div className="customer-form-group">
+                <label>{ar ? "العملة" : "Currency"}</label>
+                <select
+                  value={companyForm.currency}
+                  onChange={(e) => setCompanyForm((p) => ({ ...p, currency: e.target.value }))}
+                  disabled={!canEditCompany}
+                >
+                  <option value="EGP">EGP</option>
+                  <option value="USD">USD</option>
+                  <option value="SAR">SAR</option>
+                  <option value="EUR">EUR</option>
+                </select>
+              </div>
+
+              <div className="customer-form-group">
+                <label>{ar ? "حد المخزون المنخفض" : "Low Stock Threshold"}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={companyForm.lowStockThreshold}
+                  onChange={(e) =>
+                    setCompanyForm((p) => ({ ...p, lowStockThreshold: e.target.value }))
+                  }
+                  disabled={!canEditCompany}
+                />
+              </div>
+            </div>
+
+            {canEditCompany && (
+              <button type="submit" className="primary-btn" disabled={savingCompany}>
+                <i className="fa-solid fa-check" aria-hidden="true" />
+                <span>
+                  {savingCompany
+                    ? ar ? "جاري الحفظ..." : "Saving..."
+                    : ar ? "حفظ الإعدادات" : "Save Settings"}
+                </span>
+              </button>
+            )}
+          </form>
+        </section>
+      </div>
+    </div>
+  );
+}

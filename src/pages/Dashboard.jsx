@@ -1,6 +1,23 @@
-import { useMemo } from "react";
-import { useLanguage } from "../LanguageContext";
-import { useData } from "../DataContext.jsx";
+import { useCallback, useMemo } from "react";
+import { useLanguage } from "../context/languageContext";
+import { useData } from "../context/dataContext";
+import {
+  formatDisplayDate,
+  formatLocalizedMoney,
+  getTodayDate,
+} from "../utils/formatters";
+
+const MONTH_NAMES_AR = [
+  "ينا", "فبر", "مار", "أبر", "ماي", "يون",
+  "يول", "أغس", "سبت", "أكت", "نوف", "ديس",
+];
+
+const MONTH_NAMES_EN = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+const CATEGORY_COLORS = ["", "green", "orange", "purple"];
 
 export default function Dashboard() {
   const { language } = useLanguage();
@@ -14,16 +31,63 @@ export default function Dashboard() {
     expenses = [],
   } = useData();
 
-  const money = (value) =>
-    `${Number(value || 0).toLocaleString("en-US", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    })} ${ar ? "ج.م" : "EGP"}`;
-
-  const totalSales = useMemo(
-    () => sales.reduce((sum, item) => sum + Number(item.amount || 0), 0),
-    [sales]
+  const money = useCallback(
+    (value) => formatLocalizedMoney(value, ar),
+    [ar]
   );
+
+  const formatDate = useCallback(
+    (value) => formatDisplayDate(value, ar),
+    [ar]
+  );
+
+  const today = useMemo(() => getTodayDate(), []);
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
+  const formattedToday = useMemo(
+    () =>
+      new Date().toLocaleDateString(ar ? "ar-EG" : "en-US", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    [ar]
+  );
+
+  // Single-pass O(N) aggregation over sales (total, today, and 12-month buckets)
+  const { totalSales, todaySales, monthlySales, maxSales } = useMemo(() => {
+    let total = 0;
+    let todayTotal = 0;
+    const buckets = Array.from({ length: 12 }, (_, month) => ({
+      month,
+      value: 0,
+    }));
+
+    for (const item of sales) {
+      const amount = Number(item.amount || 0);
+      total += amount;
+
+      if (item.date === today) {
+        todayTotal += amount;
+      }
+
+      if (item.date) {
+        const date = new Date(`${item.date}T00:00:00`);
+        if (!Number.isNaN(date.getTime()) && date.getFullYear() === currentYear) {
+          buckets[date.getMonth()].value += amount;
+        }
+      }
+    }
+
+    const max = buckets.reduce((m, item) => (item.value > m ? item.value : m), 1);
+
+    return {
+      totalSales: total,
+      todaySales: todayTotal,
+      monthlySales: buckets,
+      maxSales: max,
+    };
+  }, [sales, today, currentYear]);
 
   const totalPurchases = useMemo(
     () => purchases.reduce((sum, item) => sum + Number(item.amount || 0), 0),
@@ -35,25 +99,33 @@ export default function Dashboard() {
     [expenses]
   );
 
-  const totalStock = useMemo(
-    () => products.reduce((sum, item) => sum + Number(item.stock || 0), 0),
-    [products]
-  );
+  const { totalStock, lowStockCount, categories } = useMemo(() => {
+    let stockSum = 0;
+    let lowCount = 0;
+    const categoryMap = new Map();
 
-  const lowStockCount = useMemo(
-    () => products.filter((item) => Number(item.stock || 0) <= 5).length,
-    [products]
-  );
+    for (const product of products) {
+      const stock = Number(product.stock || 0);
+      stockSum += stock;
+      if (stock <= 5) {
+        lowCount += 1;
+      }
 
-  const today = new Date().toLocaleDateString("en-CA");
+      const name = product.category || (ar ? "أخرى" : "Other");
+      const entry = categoryMap.get(name) || { stock: 0, low: false };
+      entry.stock += stock;
+      if (stock <= 5) {
+        entry.low = true;
+      }
+      categoryMap.set(name, entry);
+    }
 
-  const todaySales = useMemo(
-    () =>
-      sales
-        .filter((item) => item.date === today)
-        .reduce((sum, item) => sum + Number(item.amount || 0), 0),
-    [sales, today]
-  );
+    return {
+      totalStock: stockSum,
+      lowStockCount: lowCount,
+      categories: Array.from(categoryMap.entries()).slice(0, 4),
+    };
+  }, [products, ar]);
 
   const netResult = totalSales - totalPurchases - totalExpenses;
 
@@ -90,63 +162,7 @@ export default function Dashboard() {
       .slice(0, 6);
   }, [sales, purchases, expenses, ar]);
 
-  const monthlySales = useMemo(() => {
-    const year = new Date().getFullYear();
-
-    return Array.from({ length: 12 }, (_, month) => {
-      const value = sales
-        .filter((item) => {
-          if (!item.date) return false;
-          const date = new Date(`${item.date}T00:00:00`);
-          return (
-            !Number.isNaN(date.getTime()) &&
-            date.getFullYear() === year &&
-            date.getMonth() === month
-          );
-        })
-        .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-
-      return { month, value };
-    });
-  }, [sales]);
-
-  const maxSales = Math.max(...monthlySales.map((item) => item.value), 1);
-
-  const monthNames = ar
-    ? ["ينا", "فبر", "مار", "أبر", "ماي", "يون", "يول", "أغس", "سبت", "أكت", "نوف", "ديس"]
-    : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-  const categories = useMemo(() => {
-    const map = {};
-
-    products.forEach((product) => {
-      const name = product.category || (ar ? "أخرى" : "Other");
-      const stock = Number(product.stock || 0);
-      if (!map[name]) {
-        map[name] = { stock: 0, low: false };
-      }
-      map[name].stock += stock;
-      if (stock <= 5) {
-        map[name].low = true;
-      }
-    });
-
-    return Object.entries(map).slice(0, 4);
-  }, [products, ar]);
-
-  const categoryColors = ["", "green", "orange", "purple"];
-
-  const formatDate = (value) => {
-    if (!value) return "—";
-    const date = new Date(`${value}T00:00:00`);
-    if (Number.isNaN(date.getTime())) return value;
-
-    return date.toLocaleDateString(ar ? "ar-EG" : "en-US", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
+  const monthNames = ar ? MONTH_NAMES_AR : MONTH_NAMES_EN;
 
   const activity = useMemo(() => {
     return [
@@ -156,7 +172,7 @@ export default function Dashboard() {
         description:
           item.customer || item.productName || (ar ? "فاتورة مبيعات" : "Sales invoice"),
         date: item.date,
-        icon: "↗",
+        icon: "fa-solid fa-arrow-trend-up",
         color: "blue",
         amount: Number(item.amount || 0),
       })),
@@ -166,7 +182,7 @@ export default function Dashboard() {
         description:
           item.supplier || item.productName || (ar ? "فاتورة مشتريات" : "Purchase invoice"),
         date: item.date,
-        icon: "▤",
+        icon: "fa-solid fa-cart-shopping",
         color: "purple",
         amount: Number(item.amount || 0),
       })),
@@ -175,7 +191,7 @@ export default function Dashboard() {
         title: ar ? "مصروف جديد" : "New expense recorded",
         description: item.title || item.category || (ar ? "بند مصروفات" : "Expense item"),
         date: item.date,
-        icon: "−",
+        icon: "fa-solid fa-wallet",
         color: "cyan",
         amount: Number(item.amount || 0),
       })),
@@ -200,20 +216,13 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="dashboard-date">
-          {new Date().toLocaleDateString(ar ? "ar-EG" : "en-US", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </div>
+        <div className="dashboard-date">{formattedToday}</div>
       </div>
 
       {/* Statistics */}
       <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-icon blue">♙</div>
+          <div className="stat-icon blue"><i className="fa-solid fa-users" aria-hidden="true" /></div>
           <div className="stat-content">
             <p>{ar ? "إجمالي العملاء" : "Total Customers"}</p>
             <h2>{customers.length.toLocaleString()}</h2>
@@ -224,7 +233,7 @@ export default function Dashboard() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon cyan">◈</div>
+          <div className="stat-icon cyan"><i className="fa-solid fa-boxes-stacked" aria-hidden="true" /></div>
           <div className="stat-content">
             <p>{ar ? "إجمالي المنتجات" : "Total Products"}</p>
             <h2>{products.length.toLocaleString()}</h2>
@@ -235,7 +244,7 @@ export default function Dashboard() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon purple">↗</div>
+          <div className="stat-icon purple"><i className="fa-solid fa-arrow-trend-up" aria-hidden="true" /></div>
           <div className="stat-content">
             <p>{ar ? "إجمالي المبيعات" : "Total Sales"}</p>
             <h2>{money(totalSales)}</h2>
@@ -247,7 +256,7 @@ export default function Dashboard() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon orange">▤</div>
+          <div className="stat-icon orange"><i className="fa-solid fa-cart-shopping" aria-hidden="true" /></div>
           <div className="stat-content">
             <p>{ar ? "إجمالي المشتريات" : "Total Purchases"}</p>
             <h2>{money(totalPurchases)}</h2>
@@ -271,7 +280,7 @@ export default function Dashboard() {
                   : "Monthly sales in EGP this year"}
               </p>
             </div>
-            <span className="live-indicator">● {new Date().getFullYear()}</span>
+            <span className="live-indicator">● {currentYear}</span>
           </div>
 
           <div className="chart-summary">
@@ -321,7 +330,9 @@ export default function Dashboard() {
           ) : (
             activity.map((item) => (
               <div className="activity-item" key={item.id}>
-                <div className={`activity-icon ${item.color}`}>{item.icon}</div>
+                <div className={`activity-icon ${item.color}`}>
+                  <i className={item.icon} aria-hidden="true" />
+                </div>
                 <div>
                   <strong>{item.title}</strong>
                   <p>{item.description}</p>
@@ -436,7 +447,7 @@ export default function Dashboard() {
                 </div>
 
                 <span
-                  className={`stock-warning ${info.low ? "orange" : categoryColors[index]}`}
+                  className={`stock-warning ${info.low ? "orange" : CATEGORY_COLORS[index]}`}
                 >
                   {info.low
                     ? ar
@@ -475,7 +486,7 @@ export default function Dashboard() {
       </div>
 
       <footer className="dashboard-footer">
-        © {new Date().getFullYear()} NEXORA.{" "}
+        © {currentYear} NEXORA.{" "}
         {ar ? "جميع الحقوق محفوظة." : "All rights reserved."}
       </footer>
     </div>

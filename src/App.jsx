@@ -1,78 +1,147 @@
-import { useState } from "react";
+import { Suspense, lazy, useCallback, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
-import Dashboard from "./pages/Dashboard";
-import Customers from "./pages/Customers";
-import Products from "./pages/Products";
-import Sales from "./pages/Sales";
-import Purchases from "./pages/Purchases";
-import Returns from "./pages/Returns";
-import Accounting from "./pages/Accounting";
-import Expenses from "./pages/Expenses";
-import StockMovements from "./pages/StockMovements";
-import { LanguageProvider, useLanguage } from "./LanguageContext";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { LanguageProvider } from "./LanguageContext";
+import { useLanguage } from "./context/languageContext";
+import { AuthProvider } from "./AuthContext";
+import { ToastProvider } from "./ToastContext";
 import { DataProvider } from "./DataContext.jsx";
+import { useData } from "./context/dataContext";
+import { useEscapeKey } from "./hooks/useEscapeKey";
 import "./App.css";
 
-const pages = {
-  dashboard: Dashboard,
-  customers: Customers,
-  products: Products,
-  sales: Sales,
-  purchases: Purchases,
-  returns: Returns,
-  stockMovements: StockMovements,
-  expenses: Expenses,
-  accounting: Accounting,
-};
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Customers = lazy(() => import("./pages/Customers"));
+const Products = lazy(() => import("./pages/Products"));
+const Sales = lazy(() => import("./pages/Sales"));
+const Purchases = lazy(() => import("./pages/Purchases"));
+const Returns = lazy(() => import("./pages/Returns"));
+const Accounting = lazy(() => import("./pages/Accounting"));
+const Expenses = lazy(() => import("./pages/Expenses"));
+const StockMovements = lazy(() => import("./pages/StockMovements"));
+const Settings = lazy(() => import("./pages/Settings"));
 
-function AppContent() {
-  const [activePage, setActivePage] = useState("dashboard");
+function PageLoadingFallback({ isArabic }) {
+  return (
+    <div className="fullpage-loader" role="status" aria-live="polite">
+      <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+      <span>{isArabic ? "جاري تحميل الصفحة..." : "Loading page..."}</span>
+    </div>
+  );
+}
+
+function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { language } = useLanguage();
-  const ActivePage = pages[activePage] || Dashboard;
+  const { loading, error, refreshData } = useData();
+  const location = useLocation();
+  const isArabic = language === "ar";
 
-  const handleNavigate = (pageId) => {
-    setActivePage(pageId);
-    setSidebarOpen(false);
-  };
+  const handleCloseSidebar = useCallback(() => setSidebarOpen(false), []);
+  const handleToggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), []);
+
+  useEscapeKey(sidebarOpen, handleCloseSidebar);
 
   return (
     <div
       className={`app-layout ${sidebarOpen ? "sidebar-open" : ""}`}
-      dir={language === "ar" ? "rtl" : "ltr"}
+      dir={isArabic ? "rtl" : "ltr"}
     >
-      <Sidebar
-        activePage={activePage}
-        onNavigate={handleNavigate}
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
+      <Sidebar isOpen={sidebarOpen} onClose={handleCloseSidebar} />
 
       {sidebarOpen && (
         <div
           className="sidebar-backdrop"
-          onClick={() => setSidebarOpen(false)}
+          onClick={handleCloseSidebar}
           aria-hidden="true"
         />
       )}
 
       <main className="main-area">
-        <Navbar onToggleSidebar={() => setSidebarOpen((prev) => !prev)} />
+        <Navbar onToggleSidebar={handleToggleSidebar} />
         <div className="page-content">
-          <ActivePage />
+          {error && (
+            <div className="api-error-banner" role="alert">
+              <div>
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+              <button type="button" className="pagination-btn" onClick={refreshData}>
+                <i className="fa-solid fa-rotate-right" aria-hidden="true" />
+                <span>{isArabic ? "إعادة المحاولة" : "Retry"}</span>
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <PageLoadingFallback isArabic={isArabic} />
+          ) : (
+            <ErrorBoundary key={location.pathname}>
+              <Suspense fallback={<PageLoadingFallback isArabic={isArabic} />}>
+                <Routes>
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/customers" element={<Customers />} />
+                  <Route path="/products" element={<Products />} />
+                  <Route path="/sales" element={<Sales />} />
+                  <Route path="/purchases" element={<Purchases />} />
+                  <Route path="/returns" element={<Returns />} />
+                  <Route path="/stock-movements" element={<StockMovements />} />
+                  <Route path="/expenses" element={<Expenses />} />
+                  <Route path="/accounting" element={<Accounting />} />
+                  <Route path="/settings" element={<Settings />} />
+                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </div>
       </main>
     </div>
   );
 }
 
+function AppRoutes() {
+  const { language } = useLanguage();
+  const isArabic = language === "ar";
+
+  return (
+    <Suspense fallback={<PageLoadingFallback isArabic={isArabic} />}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route
+          path="/*"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout />
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
+    </Suspense>
+  );
+}
+
 export default function App() {
   return (
-    <LanguageProvider>
-      <DataProvider>
-        <AppContent />
-      </DataProvider>
-    </LanguageProvider>
+    <ErrorBoundary>
+      <LanguageProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <DataProvider>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </DataProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </LanguageProvider>
+    </ErrorBoundary>
   );
 }

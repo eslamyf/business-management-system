@@ -1,64 +1,85 @@
+import { useCallback, useMemo, useState } from "react";
+import Pagination from "../components/Pagination";
+import { useAuth } from "../context/authContext";
+import { useLanguage } from "../context/languageContext";
+import { useData } from "../context/dataContext";
+import { useToast } from "../context/toastContext";
+import { getLocalizedError } from "../utils/errorMessages";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
-import { useState } from "react";
-import { useLanguage } from "../LanguageContext";
-import { useData } from "../DataContext.jsx";
+const PAGE_SIZE = 10;
+
+const INITIAL_FORM = {
+  name: "",
+  category: "Electronics",
+  price: "",
+  stock: "",
+};
 
 export default function Products() {
   const { language } = useLanguage();
-  const { products, setProducts, setStockMovements } = useData();
+  const { user } = useAuth();
+  const { products, createProduct, updateProduct, deleteProduct } = useData();
+  const { showToast, confirm } = useToast();
   const ar = language === "ar";
+  const canDelete = user?.role === "admin" || user?.role === "manager";
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
+  const [page, setPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formData, setFormData] = useState(INITIAL_FORM);
 
-  const [formData, setFormData] = useState({
-    name: "",
-    category: "Electronics",
-    price: "",
-    stock: "",
-  });
-
-  const categories = {
-    Electronics: ar ? "إلكترونيات" : "Electronics",
-    Accessories: ar ? "إكسسوارات" : "Accessories",
-  };
-
-  const totalStock = products.reduce(
-    (sum, p) => sum + Number(p.stock || 0),
-    0
+  const categories = useMemo(
+    () => ({
+      Electronics: ar ? "إلكترونيات" : "Electronics",
+      Accessories: ar ? "إكسسوارات" : "Accessories",
+    }),
+    [ar]
   );
 
-  const totalValue = products.reduce(
-    (sum, p) => sum + Number(p.price || 0) * Number(p.stock || 0),
-    0
+  const { totalStock, totalValue, lowStock } = useMemo(() => {
+    let stockSum = 0;
+    let valueSum = 0;
+    let lowCount = 0;
+
+    for (const product of products) {
+      const stock = Number(product.stock || 0);
+      const price = Number(product.price || 0);
+      stockSum += stock;
+      valueSum += price * stock;
+      if (stock <= 5) lowCount += 1;
+    }
+
+    return { totalStock: stockSum, totalValue: valueSum, lowStock: lowCount };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return products.filter((product) => {
+      const matchesSearch =
+        !query || String(product.name || "").toLowerCase().includes(query);
+
+      const matchesCategory =
+        categoryFilter === "All" || product.category === categoryFilter;
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [products, search, categoryFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedProducts = useMemo(
+    () => filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredProducts, safePage]
   );
-
-  const lowStock = products.filter(
-    (p) => Number(p.stock) <= 5
-  ).length;
-
-  const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.name
-      .toLowerCase()
-      .includes(search.toLowerCase());
-
-    const matchesCategory =
-      categoryFilter === "All" ||
-      product.category === categoryFilter;
-
-    return matchesSearch && matchesCategory;
-  });
 
   function openAddModal() {
     setEditingProduct(null);
-    setFormData({
-      name: "",
-      category: "Electronics",
-      price: "",
-      stock: "",
-    });
+    setFormData(INITIAL_FORM);
     setShowModal(true);
   }
 
@@ -73,123 +94,78 @@ export default function Products() {
     setShowModal(true);
   }
 
-  function closeModal() {
+  const closeModal = useCallback(() => {
     setShowModal(false);
     setEditingProduct(null);
-    setFormData({
-      name: "",
-      category: "Electronics",
-      price: "",
-      stock: "",
-    });
-  }
+    setFormData(INITIAL_FORM);
+  }, []);
+
+  useEscapeKey(showModal, closeModal);
 
   function handleChange(e) {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    setFormData((current) => ({ ...current, [name]: value }));
   }
 
-  function handleSubmit(e) {
+  async function handleDelete(product) {
+    const confirmed = await confirm({
+      title: ar ? "حذف المنتج" : "Delete Product",
+      message: ar
+        ? `هل أنت متأكد من حذف المنتج "${product.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
+        : `Are you sure you want to delete "${product.name}"? This action cannot be undone.`,
+      confirmText: ar ? "حذف المنتج" : "Delete",
+      cancelText: ar ? "إلغاء" : "Cancel",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+
+    try {
+      await deleteProduct(product.id);
+      showToast(ar ? "تم حذف المنتج بنجاح" : "Product deleted successfully", "success");
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر حذف المنتج.", "Failed to delete product."), "error");
+    }
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
 
     const name = formData.name.trim();
     const price = Number(formData.price);
-    const newStock = Number(formData.stock);
+    const stock = Number(formData.stock);
 
     if (
       !name ||
       !Number.isFinite(price) ||
       price < 0 ||
-      !Number.isInteger(newStock) ||
-      newStock < 0
+      !Number.isInteger(stock) ||
+      stock < 0
     ) {
-      alert(
+      showToast(
         ar
           ? "تأكد من إدخال اسم وسعر وكمية صحيحة."
-          : "Please enter a valid name, price, and stock quantity."
+          : "Please enter a valid name, price, and stock quantity.",
+        "error"
       );
       return;
     }
 
-    if (editingProduct) {
-      const productId = editingProduct.id;
-
-      const currentProduct = products.find(
-        (product) =>
-          String(product.id) === String(productId)
-      );
-
-      if (!currentProduct) {
-        alert(ar ? "المنتج غير موجود." : "Product not found.");
-        return;
+    setSubmitting(true);
+    try {
+      const payload = { name, category: formData.category, price, stock };
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, payload);
+        showToast(ar ? "تم تحديث المنتج بنجاح" : "Product updated successfully", "success");
+      } else {
+        await createProduct(payload);
+        showToast(ar ? "تم إضافة المنتج بنجاح" : "Product added successfully", "success");
       }
-
-      const oldStock = Number(currentProduct.stock || 0);
-      const difference = newStock - oldStock;
-
-      const updatedProduct = {
-        ...currentProduct,
-        name,
-        category: formData.category,
-        price,
-        stock: newStock,
-      };
-
-      setProducts((current) =>
-        current.map((product) =>
-          String(product.id) === String(productId)
-            ? updatedProduct
-            : product
-        )
-      );
-
-      if (difference !== 0) {
-        const today = new Date().toLocaleDateString("en-CA");
-        const adjustmentId = `ADJ-${Date.now()}`;
-
-        setStockMovements((current) => [
-          {
-            id: adjustmentId,
-            productId,
-            productName: name,
-            type: "ADJUSTMENT",
-            quantity: Math.abs(difference),
-            stockBefore: oldStock,
-            stockAfter: newStock,
-            referenceId: adjustmentId,
-            referenceType: "ADJUSTMENT",
-            date: today,
-            description:
-              difference > 0
-                ? ar
-                  ? `تسوية مخزون بالزيادة: إضافة ${difference} وحدة`
-                  : `Stock adjustment: ${difference} units added`
-                : ar
-                  ? `تسوية مخزون بالنقص: خصم ${Math.abs(difference)} وحدة`
-                  : `Stock adjustment: ${Math.abs(difference)} units removed`,
-          },
-          ...current,
-        ]);
-      }
-    } else {
-      const newProduct = {
-        id: Date.now(),
-        name,
-        category: formData.category,
-        price,
-        stock: newStock,
-        createdAt: new Date().toISOString(),
-      };
-
-      setProducts((current) => [
-        newProduct,
-        ...current,
-      ]);
+      closeModal();
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر حفظ المنتج.", "Failed to save product."), "error");
+    } finally {
+      setSubmitting(false);
     }
-
-    closeModal();
   }
 
   return (
@@ -200,9 +176,7 @@ export default function Products() {
             {ar ? "إدارة المخزون" : "INVENTORY MANAGEMENT"}
           </span>
 
-          <h1 className="products-title">
-            {ar ? "المنتجات" : "Products"}
-          </h1>
+          <h1 className="products-title">{ar ? "المنتجات" : "Products"}</h1>
 
           <p>
             {ar
@@ -211,15 +185,15 @@ export default function Products() {
           </p>
         </div>
 
-        <button className="add-product-btn" onClick={openAddModal}>
-          <span>+</span>
+        <button type="button" className="add-product-btn" onClick={openAddModal}>
+          <i className="fa-solid fa-plus" aria-hidden="true" />
           {ar ? "إضافة منتج جديد" : "Add New Product"}
         </button>
       </div>
 
       <div className="products-stats">
         <div className="product-stat-card">
-          <div className="product-stat-icon blue">◈</div>
+          <div className="product-stat-icon blue"><i className="fa-solid fa-box-open" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "إجمالي المنتجات" : "Total Products"}</span>
             <h2>{products.length}</h2>
@@ -228,7 +202,7 @@ export default function Products() {
         </div>
 
         <div className="product-stat-card">
-          <div className="product-stat-icon purple">▦</div>
+          <div className="product-stat-icon purple"><i className="fa-solid fa-cubes" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "إجمالي المخزون" : "Total Stock"}</span>
             <h2>{totalStock}</h2>
@@ -237,7 +211,7 @@ export default function Products() {
         </div>
 
         <div className="product-stat-card">
-          <div className="product-stat-icon green">₪</div>
+          <div className="product-stat-icon green"><i className="fa-solid fa-coins" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "قيمة المخزون" : "Inventory Value"}</span>
             <h2>{totalValue.toLocaleString()} <small>EGP</small></h2>
@@ -246,7 +220,7 @@ export default function Products() {
         </div>
 
         <div className="product-stat-card">
-          <div className="product-stat-icon orange">!</div>
+          <div className="product-stat-icon orange"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /></div>
           <div>
             <span>{ar ? "مخزون منخفض" : "Low Stock"}</span>
             <h2>{lowStock}</h2>
@@ -261,30 +235,34 @@ export default function Products() {
             <h2>{ar ? "قائمة المنتجات" : "Products List"}</h2>
             <p>
               {ar
-                ? `لديك ${products.length} منتجات مسجلة`
+                ? `لديك ${products.length} منتج مسجل`
                 : `You have ${products.length} registered products`}
             </p>
           </div>
 
           <div className="products-controls">
             <div className="products-search">
-              <span>⌕</span>
+              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
               <input
                 type="text"
                 placeholder={ar ? "ابحث عن منتج..." : "Search products..."}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
               />
             </div>
 
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
               aria-label={ar ? "تصفية حسب التصنيف" : "Filter by category"}
             >
-              <option value="All">
-                {ar ? "كل التصنيفات" : "All Categories"}
-              </option>
+              <option value="All">{ar ? "كل التصنيفات" : "All Categories"}</option>
               <option value="Electronics">{categories.Electronics}</option>
               <option value="Accessories">{categories.Accessories}</option>
             </select>
@@ -305,15 +283,17 @@ export default function Products() {
             </thead>
 
             <tbody>
-              {filteredProducts.length > 0 ? (
-                filteredProducts.map((product) => (
+              {paginatedProducts.length > 0 ? (
+                paginatedProducts.map((product) => (
                   <tr key={product.id}>
                     <td>
                       <div className="product-name-cell">
-                        <div className="product-avatar">◈</div>
+                        <div className="product-avatar">
+                          <i className="fa-solid fa-box" aria-hidden="true" />
+                        </div>
                         <div>
                           <strong>{product.name}</strong>
-                          <small>#{product.id}</small>
+                          <small>#{String(product.id).slice(-6)}</small>
                         </div>
                       </div>
                     </td>
@@ -338,9 +318,7 @@ export default function Products() {
                     <td>
                       <span
                         className={`product-stock-status ${
-                          Number(product.stock) <= 5
-                            ? "low"
-                            : "available"
+                          Number(product.stock) <= 5 ? "low" : "available"
                         }`}
                       >
                         {Number(product.stock) <= 5
@@ -350,34 +328,38 @@ export default function Products() {
                     </td>
 
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(product)}
-                        style={{
-                          border: "1px solid #dbe2ea",
-                          borderRadius: "8px",
-                          padding: "7px 12px",
-                          background: "#fff",
-                          color: "#14213d",
-                          cursor: "pointer",
-                        }}
-                      >
-                        ✎ {ar ? "تعديل" : "Edit"}
-                      </button>
+                      <div className="table-actions-row">
+                        <button
+                          type="button"
+                          className="table-action-btn"
+                          onClick={() => openEditModal(product)}
+                        >
+                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          {ar ? "تعديل" : "Edit"}
+                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="table-action-btn danger"
+                            onClick={() => handleDelete(product)}
+                            aria-label={ar ? "حذف" : "Delete"}
+                          >
+                            <i className="fa-solid fa-trash" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
                   <td colSpan="6" className="products-empty">
-                    <span>⌕</span>
-                    <strong>
-                      {ar ? "لا توجد منتجات" : "No products found"}
-                    </strong>
+                    <span><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /></span>
+                    <strong>{ar ? "لا توجد منتجات" : "No products found"}</strong>
                     <small>
                       {ar
-                        ? "جرّب تغيير كلمة البحث أو التصنيف."
-                        : "Try changing your search or category filter."}
+                        ? "أضف منتجاً جديداً أو جرّب تغيير كلمة البحث."
+                        : "Add a new product or try changing your search."}
                     </small>
                   </td>
                 </tr>
@@ -386,10 +368,18 @@ export default function Products() {
           </table>
         </div>
 
-        <div className="products-table-footer">
-          {ar
-            ? `عرض ${filteredProducts.length} من ${products.length} منتج`
-            : `Showing ${filteredProducts.length} of ${products.length} products`}
+        <div className="products-table-footer table-footer-split">
+          <span>
+            {ar
+              ? `عرض ${paginatedProducts.length} من ${filteredProducts.length} منتج`
+              : `Showing ${paginatedProducts.length} of ${filteredProducts.length} products`}
+          </span>
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            isArabic={ar}
+          />
         </div>
       </div>
 
@@ -397,11 +387,15 @@ export default function Products() {
         <div
           className="product-modal-overlay"
           onClick={closeModal}
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            editingProduct
+              ? ar ? "تعديل المنتج" : "Edit Product"
+              : ar ? "إضافة منتج جديد" : "Add New Product"
+          }
         >
-          <div
-            className="product-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="product-modal" onClick={(e) => e.stopPropagation()}>
             <div className="product-modal-header">
               <div>
                 <h2>
@@ -424,6 +418,7 @@ export default function Products() {
                 type="button"
                 onClick={closeModal}
                 className="product-modal-close"
+                aria-label={ar ? "إغلاق" : "Close"}
               >
                 ×
               </button>
@@ -437,6 +432,7 @@ export default function Products() {
                   value={formData.name}
                   onChange={handleChange}
                   placeholder={ar ? "أدخل اسم المنتج" : "Enter product name"}
+                  maxLength={120}
                   required
                 />
               </div>
@@ -492,10 +488,12 @@ export default function Products() {
                   {ar ? "إلغاء" : "Cancel"}
                 </button>
 
-                <button type="submit" className="add-product-btn">
-                  {editingProduct
-                    ? ar ? "حفظ التعديلات" : "Save Changes"
-                    : ar ? "حفظ المنتج" : "Save Product"}
+                <button type="submit" className="add-product-btn" disabled={submitting}>
+                  {submitting
+                    ? ar ? "جاري الحفظ..." : "Saving..."
+                    : editingProduct
+                      ? ar ? "حفظ التعديلات" : "Save Changes"
+                      : ar ? "حفظ المنتج" : "Save Product"}
                 </button>
               </div>
             </form>
