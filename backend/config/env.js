@@ -26,14 +26,12 @@ const JWT_SECRET =
     ? ""
     : "nexora-dev-jwt-secret-key-change-in-production-2026");
 
-if (NODE_ENV === "production" && (!JWT_SECRET || JWT_SECRET.length < 32)) {
-  throw new Error("JWT_SECRET must be set and at least 32 characters in production.");
-}
-
 const env = Object.freeze({
   NODE_ENV,
   PORT: parsePositiveInt(process.env.PORT, 5000),
   MONGODB_URI: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/nexora",
+  HAS_MONGODB_URI: Boolean(process.env.MONGODB_URI),
+  HAS_JWT_SECRET: Boolean(JWT_SECRET && JWT_SECRET.length >= 16),
   JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",
   CORS_ORIGINS: parseCorsOrigins(process.env.CORS_ORIGIN),

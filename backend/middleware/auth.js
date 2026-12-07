@@ -4,6 +4,9 @@ const User = require("../models/User");
 const AppError = require("../errors/AppError");
 
 function signToken(user) {
+  if (!env.JWT_SECRET) {
+    throw new AppError("Server authentication is not configured (missing JWT_SECRET)", 500, "CONFIG_ERROR");
+  }
   return jwt.sign(
     {
       sub: String(user._id || user.id),

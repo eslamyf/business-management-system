@@ -46,28 +46,38 @@ function createApp() {
   );
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
 
-  // Ensure MongoDB connection is established on serverless cold starts
-  app.use(async (req, res, next) => {
+  app.get("/", (req, res) => {
+    res.send("NEXORA MERN Backend is running successfully!");
+  });
+
+  app.get("/health", async (req, res) => {
+    try {
+      await connectDB();
+    } catch {
+      // Handled below via readyState
+    }
+    const dbState = mongoose.connection.readyState === 1 ? "connected" : "disconnected";
+    const missingEnv = [];
+    if (env.NODE_ENV === "production" && !env.HAS_MONGODB_URI) missingEnv.push("MONGODB_URI");
+    if (env.NODE_ENV === "production" && !env.HAS_JWT_SECRET) missingEnv.push("JWT_SECRET");
+
+    res.status(dbState === "connected" ? 200 : 503).json({
+      status: dbState === "connected" ? "ok" : "degraded",
+      database: dbState,
+      ...(missingEnv.length > 0 ? { missingEnv } : {}),
+      uptime: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Ensure MongoDB connection is established on serverless cold starts for API routes
+  app.use("/api", async (req, res, next) => {
     try {
       await connectDB();
       return next();
     } catch (error) {
       return next(error);
     }
-  });
-
-  app.get("/", (req, res) => {
-    res.send("NEXORA MERN Backend is running successfully!");
-  });
-
-  app.get("/health", (req, res) => {
-    const dbState = mongoose.connection.readyState === 1 ? "connected" : "disconnected";
-    res.status(dbState === "connected" ? 200 : 503).json({
-      status: dbState === "connected" ? "ok" : "degraded",
-      database: dbState,
-      uptime: Math.round(process.uptime()),
-      timestamp: new Date().toISOString(),
-    });
   });
 
   // API Routes
