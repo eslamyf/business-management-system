@@ -1,33 +1,41 @@
 const mongoose = require("mongoose");
 const env = require("./env");
 
-let isConnected = false;
+let connectionPromise = null;
 
 async function connectDB(uri = env.MONGODB_URI) {
-  if (isConnected && mongoose.connection.readyState === 1) {
+  if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
 
-  mongoose.set("strictQuery", true);
+  if (!connectionPromise) {
+    mongoose.set("strictQuery", true);
 
-  await mongoose.connect(uri, {
-    autoIndex: env.NODE_ENV !== "production",
-    serverSelectionTimeoutMS: 10_000,
-  });
-
-  isConnected = true;
-
-  if (env.NODE_ENV !== "test") {
-    console.log(`MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`);
+    connectionPromise = mongoose
+      .connect(uri, {
+        autoIndex: env.NODE_ENV !== "production",
+        serverSelectionTimeoutMS: 8_000,
+        maxPoolSize: 10,
+      })
+      .then((conn) => {
+        if (env.NODE_ENV !== "test") {
+          console.log(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
+        }
+        return conn.connection;
+      })
+      .catch((error) => {
+        connectionPromise = null;
+        throw error;
+      });
   }
 
-  return mongoose.connection;
+  return connectionPromise;
 }
 
 async function disconnectDB() {
+  connectionPromise = null;
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
-    isConnected = false;
   }
 }
 

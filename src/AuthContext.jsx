@@ -55,6 +55,12 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      // Skip redundant /auth/me call when user was just populated by login() or register()
+      if (user) {
+        if (active) setAuthLoading(false);
+        return;
+      }
+
       setAuthLoading(true);
       try {
         const { data } = await API.get("/auth/me");
@@ -75,7 +81,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [token, persistToken]);
+  }, [token, user, persistToken]);
 
   const login = useCallback(
     async (email, password) => {

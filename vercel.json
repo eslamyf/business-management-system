@@ -8,7 +8,7 @@
       "outputDirectory": "dist",
       "rewrites": [
         {
-          "source": "/(.*)",
+          "source": "/((?!assets/|favicon\\.svg|elraed-logo\\.png|.*\\..*).*)",
           "destination": "/index.html"
         }
       ]
