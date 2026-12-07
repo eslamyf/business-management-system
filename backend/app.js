@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const mongoose = require("mongoose");
 const env = require("./config/env");
+const { connectDB } = require("./config/db");
 const createRateLimiter = require("./middleware/rateLimiter");
 const requestLogger = require("./middleware/requestLogger");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
@@ -44,6 +45,16 @@ function createApp() {
     })
   );
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
+
+  // Ensure MongoDB connection is established on serverless cold starts
+  app.use(async (req, res, next) => {
+    try {
+      await connectDB();
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   app.get("/", (req, res) => {
     res.send("NEXORA MERN Backend is running successfully!");
