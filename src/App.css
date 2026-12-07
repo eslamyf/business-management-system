@@ -4439,3 +4439,16 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==============================
+   WCAG AA COLOR CONTRAST OVERRIDES
+================================ */
+.dashboard-eyebrow {
+  color: #1558d6;
+}
+
+.sidebar-brand-caption,
+.sidebar-label,
+.sidebar-version-text span {
+  color: #596579;
+}
