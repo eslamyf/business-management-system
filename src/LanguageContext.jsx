@@ -4,7 +4,7 @@ import { LanguageContext, useLanguage } from "./context/languageContext";
 // eslint-disable-next-line react-refresh/only-export-components
 export { useLanguage };
 
-const LANGUAGE_STORAGE_KEY = "nexora-language";
+const LANGUAGE_STORAGE_KEY = "mizan-language";
 
 function loadLanguage() {
   try {

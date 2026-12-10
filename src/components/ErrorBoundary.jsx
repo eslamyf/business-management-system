@@ -11,7 +11,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error("NEXORA UI Error:", error, errorInfo);
+    console.error("Mizan UI Error:", error, errorInfo);
   }
 
   handleReset = () => {

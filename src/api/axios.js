@@ -1,6 +1,6 @@
 import axios from "axios";
 
-export const TOKEN_STORAGE_KEY = "nexora-token";
+export const TOKEN_STORAGE_KEY = "mizan-token";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
@@ -38,7 +38,7 @@ API.interceptors.response.use(
       } catch {
         // Ignore storage errors
       }
-      window.dispatchEvent(new Event("nexora:unauthorized"));
+      window.dispatchEvent(new Event("mizan:unauthorized"));
     }
 
     const message =

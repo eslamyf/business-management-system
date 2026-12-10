@@ -47,7 +47,7 @@ function createApp() {
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
 
   app.get("/", (req, res) => {
-    res.send("NEXORA MERN Backend is running successfully!");
+    res.send("Mizan MERN Backend is running successfully!");
   });
 
   app.get("/health", async (req, res) => {

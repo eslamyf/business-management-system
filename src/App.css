@@ -1,5 +1,5 @@
 /* ==============================
-   NEXORA - GLOBAL LAYOUT & POLISH
+   Mizan - GLOBAL LAYOUT & POLISH
 ================================ */
 
 *,
@@ -332,7 +332,7 @@ body {
 }
 
 /* ==============================
-   NEXORA DASHBOARD
+   Mizan DASHBOARD
 ================================ */
 
 .dashboard-page {
@@ -942,7 +942,7 @@ body {
 }
 
 /* =================================
-   NEXORA - Modern Premium Sidebar
+   Mizan - Modern Premium Sidebar
 ================================= */
 
 .sidebar {
@@ -4018,18 +4018,18 @@ body {
 }
 
 /* Modern Confirm Dialog & Toast Animation */
-@keyframes nexoraFadeIn {
+@keyframes mizanFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes nexoraScaleIn {
+@keyframes mizanScaleIn {
   from { opacity: 0; transform: translateY(10px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .toast-item {
-  animation: nexoraScaleIn 0.2s ease;
+  animation: mizanScaleIn 0.2s ease;
 }
 
 .modern-confirm-overlay {
@@ -4041,7 +4041,7 @@ body {
   display: grid;
   place-items: center;
   padding: 20px;
-  animation: nexoraFadeIn 0.16s ease;
+  animation: mizanFadeIn 0.16s ease;
 }
 
 .modern-confirm-card {
@@ -4052,7 +4052,7 @@ body {
   padding: 26px 24px 22px;
   text-align: center;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
-  animation: nexoraScaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: mizanScaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .modern-confirm-icon {
@@ -4155,7 +4155,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  animation: nexoraFadeIn 0.16s ease;
+  animation: mizanFadeIn 0.16s ease;
 }
 
 .customer-modal {
@@ -4167,7 +4167,7 @@ body {
   border-radius: 20px;
   padding: 26px 28px;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
-  animation: nexoraScaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: mizanScaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .customer-modal-wide {

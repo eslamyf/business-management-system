@@ -39,8 +39,8 @@ export function AuthProvider({ children }) {
       setUser(null);
     };
 
-    window.addEventListener("nexora:unauthorized", handleUnauthorized);
-    return () => window.removeEventListener("nexora:unauthorized", handleUnauthorized);
+    window.addEventListener("mizan:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("mizan:unauthorized", handleUnauthorized);
   }, []);
 
   useEffect(() => {

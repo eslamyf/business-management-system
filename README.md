@@ -1,4 +1,4 @@
-# NEXORA — Full-Stack MERN Business Management System
+# Mizan — Full-Stack MERN Business Management System
 
 A production-ready bilingual (Arabic RTL / English LTR) business management platform built with the **MERN Stack** (MongoDB, Express.js, React, Node.js).
 
@@ -37,7 +37,7 @@ npm run dev
 ```
 
 Default seeded admin account (for initial local setup — change password immediately in Settings):
-- **Email**: `admin@nexora.com`
+- **Email**: `admin@mizan.com`
 - **Password**: `Admin@123`
 
 ### 2. Frontend Setup
@@ -72,4 +72,4 @@ npm test
 
 1. Set `NODE_ENV=production`, a strong 32+ character `JWT_SECRET`, production `MONGODB_URI`, and exact `CORS_ORIGIN` in `backend/.env`.
 2. Build the frontend (`npm run build`) and serve `dist/` behind Nginx / Vercel / Netlify with SPA fallback (`index.html`) and `VITE_API_URL` pointing to your backend API.
-3. Run the backend with a process manager (`pm2 start backend/server.js --name nexora-api`) and monitor `GET /health`.
+3. Run the backend with a process manager (`pm2 start backend/server.js --name mizan-api`) and monitor `GET /health`.

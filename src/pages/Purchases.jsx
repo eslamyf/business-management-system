@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
+import PrintPreviewModal from "../components/PrintPreviewModal";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
 import { useEscapeKey } from "../hooks/useEscapeKey";
-import { formatCurrencyEGP, getTodayDate } from "../utils/formatters";
-import { printPurchaseInvoice } from "../utils/invoiceTemplates";
+import { formatLocalizedMoney, getTodayDate } from "../utils/formatters";
 
 const PAGE_SIZE = 10;
 
@@ -35,13 +35,18 @@ function Purchases() {
   } = useData();
 
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
+
   const [showModal, setShowModal] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const [showProductResults, setShowProductResults] = useState(false);
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const blurTimeoutRef = useRef(null);
   const today = useMemo(() => getTodayDate(), []);
@@ -70,36 +75,58 @@ function Purchases() {
   const quantity = Number(formData.quantity);
   const unitPrice = Number(formData.unitPrice);
   const purchaseAmount = quantity * unitPrice;
+  const money = useCallback(
+    (val) => formatLocalizedMoney(val, ar, { minDecimals: 2, maxDecimals: 2 }),
+    [ar]
+  );
 
-  const { totalPurchases, todayPurchases, paidInvoices } = useMemo(() => {
-    let total = 0;
-    let todayTotal = 0;
-    let paidCount = 0;
+  const breakdown = useMemo(() => {
+    const stats = {
+      paid: { count: 0, sum: 0 },
+      pending: { count: 0, sum: 0 },
+      today: { count: 0, sum: 0 },
+      total: { count: purchases.length, sum: 0 },
+    };
 
     for (const purchase of purchases) {
       const amount = Number(purchase.amount || 0);
-      total += amount;
-      if (purchase.date === today) todayTotal += amount;
-      if (purchase.status === "Paid") paidCount += 1;
+      stats.total.sum += amount;
+      if (purchase.status === "Paid") {
+        stats.paid.count += 1;
+        stats.paid.sum += amount;
+      } else {
+        stats.pending.count += 1;
+        stats.pending.sum += amount;
+      }
+      if (purchase.date === today) {
+        stats.today.count += 1;
+        stats.today.sum += amount;
+      }
     }
 
-    return {
-      totalPurchases: total,
-      todayPurchases: todayTotal,
-      paidInvoices: paidCount,
-    };
+    return stats;
   }, [purchases, today]);
 
   const filteredPurchases = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return purchases;
 
-    return purchases.filter((purchase) =>
-      `${purchase.id} ${purchase.supplier || ""} ${purchase.description || ""} ${purchase.productName || ""}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [purchases, search]);
+    return purchases.filter((purchase) => {
+      const matchesStatus =
+        statusFilter === "ALL" || purchase.status === statusFilter;
+
+      const d = purchase.date || "";
+      const matchesFrom = !dateFrom || d >= dateFrom;
+      const matchesTo = !dateTo || d <= dateTo;
+
+      const matchesSearch =
+        !query ||
+        `${purchase.id} ${purchase.supplier || ""} ${purchase.description || ""} ${purchase.productName || ""}`
+          .toLowerCase()
+          .includes(query);
+
+      return matchesStatus && matchesFrom && matchesTo && matchesSearch;
+    });
+  }, [purchases, search, statusFilter, dateFrom, dateTo]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPurchases.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -107,6 +134,14 @@ function Purchases() {
     () => filteredPurchases.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filteredPurchases, safePage]
   );
+
+  const resetFilters = () => {
+    setSearch("");
+    setStatusFilter("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  };
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -162,13 +197,75 @@ function Purchases() {
 
   useEscapeKey(showModal, closeModal);
 
+  function openPreview(purchase) {
+    const product = products.find((p) => String(p.id) === String(purchase.productId));
+    const productName = purchase.productName || product?.name || purchase.description || "—";
+    const qty = Number(purchase.quantity || 1);
+    const price = Number(purchase.unitPrice || 0);
+    const amount = Number(purchase.amount || qty * price);
+    const docNum = String(purchase.id).slice(-8).toUpperCase();
+
+    setPreviewDoc({
+      kind: "purchase",
+      titleAr: "فاتورة شراء",
+      titleEn: "Purchase Invoice",
+      number: docNum,
+      date: purchase.date || today,
+      statusLabel: purchase.status === "Paid" ? (ar ? "خالصة" : "Paid") : (ar ? "آجلة" : "Pending"),
+      partyLabelAr: "المورد",
+      partyLabelEn: "Supplier",
+      partyName: purchase.supplier || "—",
+      columns: [
+        { key: "line", labelAr: "السطر", labelEn: "#" },
+        { key: "code", labelAr: "كود الصنف", labelEn: "SKU" },
+        { key: "item", labelAr: "الصنف", labelEn: "Item" },
+        { key: "qty", labelAr: "الكمية", labelEn: "Qty" },
+        { key: "price", labelAr: "سعر الشراء", labelEn: "Unit Cost" },
+        { key: "total", labelAr: "الإجمالي", labelEn: "Total" },
+      ],
+      rows: [
+        {
+          line: 1,
+          code: String(purchase.productId || "").slice(-6).toUpperCase() || "PRD",
+          item: productName,
+          qty,
+          price: price.toFixed(2),
+          total: amount.toFixed(2),
+        },
+      ],
+      totalAmount: amount,
+    });
+  }
+
+  async function handleExportList() {
+    try {
+      const XLSX = await import("xlsx");
+      const rows = filteredPurchases.map((p) => ({
+        [ar ? "رقم الفاتورة" : "Invoice #"]: String(p.id).slice(-8).toUpperCase(),
+        [ar ? "المورد" : "Supplier"]: p.supplier,
+        [ar ? "المنتج" : "Product"]: p.productName || p.description,
+        [ar ? "الكمية" : "Quantity"]: Number(p.quantity || 0),
+        [ar ? "التاريخ" : "Date"]: p.date,
+        [ar ? "المبلغ" : "Amount"]: Number(p.amount || 0),
+        [ar ? "الحالة" : "Status"]: p.status,
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Purchases");
+      XLSX.writeFile(wb, `Mizan-Purchases-${getTodayDate()}.xlsx`);
+      showToast(ar ? "تم تصدير فواتير الشراء بنجاح" : "Purchases exported to Excel", "success");
+    } catch {
+      showToast(ar ? "مش قادرين نصدر الملف دلوقتي" : "Failed to export Excel", "error");
+    }
+  }
+
   async function handleDelete(purchase) {
     const confirmed = await confirm({
-      title: ar ? "حذف فاتورة المشتريات" : "Delete Purchase Invoice",
+      title: ar ? "مسح فاتورة الشراء" : "Delete Purchase Invoice",
       message: ar
-        ? `هل تريد حذف فاتورة المشتريات #${String(purchase.id).slice(-6)}؟ سيتم تعديل المخزون تلقائيًا.`
+        ? `متأكد إنك عايز تمسح فاتورة الشراء #${String(purchase.id).slice(-6)}؟ المخزن هيتظبط تلقائي.`
         : `Delete purchase invoice #${String(purchase.id).slice(-6)}? Stock will be adjusted automatically.`,
-      confirmText: ar ? "حذف الفاتورة" : "Delete",
+      confirmText: ar ? "امسح الفاتورة" : "Delete",
       cancelText: ar ? "إلغاء" : "Cancel",
       tone: "danger",
     });
@@ -176,9 +273,9 @@ function Purchases() {
 
     try {
       await deletePurchase(purchase.id);
-      showToast(ar ? "تم حذف فاتورة المشتريات بنجاح" : "Purchase invoice deleted", "success");
+      showToast(ar ? "تم مسح فاتورة الشراء بنجاح" : "Purchase invoice deleted", "success");
     } catch (err) {
-      showToast(getLocalizedError(err, ar, "تعذر حذف الفاتورة.", "Failed to delete purchase."), "error");
+      showToast(getLocalizedError(err, ar, "معرفناش نمسح الفاتورة.", "Failed to delete purchase."), "error");
     }
   }
 
@@ -186,7 +283,7 @@ function Purchases() {
     e.preventDefault();
 
     if (!formData.productId) {
-      showToast(ar ? "من فضلك اختر منتجًا من القائمة." : "Please select a product from the list.", "error");
+      showToast(ar ? "لو سمحت اختار صنف من القايمة." : "Please select a product from the list.", "error");
       return;
     }
 
@@ -197,7 +294,7 @@ function Purchases() {
       !Number.isFinite(unitPrice) ||
       unitPrice <= 0
     ) {
-      showToast(ar ? "من فضلك أدخل بيانات صحيحة." : "Please enter valid purchase details.", "error");
+      showToast(ar ? "اتأكد من البيانات اللي دخلتها." : "Please enter valid purchase details.", "error");
       return;
     }
 
@@ -213,134 +310,157 @@ function Purchases() {
 
       if (editingPurchase) {
         await updatePurchase(editingPurchase.id, payload);
-        showToast(ar ? "تم تحديث فاتورة المشتريات بنجاح" : "Purchase invoice updated", "success");
+        showToast(ar ? "تم تعديل فاتورة الشراء بنجاح" : "Purchase invoice updated", "success");
       } else {
         await createPurchase(payload);
-        showToast(ar ? "تم إنشاء فاتورة المشتريات بنجاح" : "Purchase invoice created", "success");
+        showToast(ar ? "تم تسجيل فاتورة الشراء بنجاح" : "Purchase invoice created", "success");
       }
       closeModal();
     } catch (err) {
-      showToast(getLocalizedError(err, ar, "تعذر حفظ فاتورة المشتريات.", "Failed to save purchase."), "error");
+      showToast(getLocalizedError(err, ar, "معرفناش نحفظ فاتورة الشراء.", "Failed to save purchase."), "error");
     } finally {
       setSubmitting(false);
     }
   }
 
-  function handlePrintInvoice(purchase) {
-    const opened = printPurchaseInvoice({ purchase, products, isArabic: ar });
-    if (!opened) {
-      showToast(
-        ar
-          ? "يرجى السماح بفتح النوافذ المنبثقة لطباعة الفاتورة."
-          : "Please allow pop-ups to print the invoice.",
-        "error"
-      );
-    }
-  }
-
   return (
     <div className="purchases-page">
-      <div className="purchases-header">
+      <div className="erp-module-header">
         <div>
           <span className="dashboard-eyebrow">
-            {ar ? "إدارة المشتريات" : "PURCHASES MANAGEMENT"}
+            {ar ? "إدارة المشتريات والموردين" : "PURCHASES & SUPPLY"}
           </span>
-
-          <h1 className="purchases-title">{ar ? "المشتريات" : "Purchases"}</h1>
-
+          <h1>{ar ? "فواتير الشراء" : "Purchase Invoices"}</h1>
           <p>
             {ar
-              ? "تابع مشترياتك وإدارة فواتير الموردين من مكان واحد."
-              : "Track purchases and manage supplier invoices in one place."}
+              ? "سجّل فواتير الموردين، حدّث المخزن تلقائي، واطبع أي فاتورة A4."
+              : "Record supplier invoices, auto-update stock, and print A4 purchase slips."}
           </p>
         </div>
 
         <button
           type="button"
-          className="primary-btn purchases-create-btn"
+          className="erp-btn-primary"
           onClick={openAddModal}
         >
           <i className="fa-solid fa-plus" aria-hidden="true" />
-          {ar ? "إضافة عملية شراء" : "Create Purchase"}
+          <span>{ar ? "فاتورة شراء جديدة" : "New Purchase"}</span>
         </button>
       </div>
 
-      <div className="purchases-stats">
-        <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon blue"><i className="fa-solid fa-cart-shopping" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "إجمالي المشتريات" : "Total Purchases"}</span>
-            <h2>{formatCurrencyEGP(totalPurchases)}</h2>
-            <small>{ar ? "قيمة جميع المشتريات" : "Total purchase value"}</small>
-          </div>
+      {/* 4-Column Breakdown Strip */}
+      <section className="erp-summary-strip">
+        <div className="erp-summary-box">
+          <span className="erp-summary-title">{ar ? "فواتير خالصة" : "Paid Invoices"}</span>
+          <strong className="erp-summary-count">{breakdown.paid.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.paid.sum)}</strong>
         </div>
 
-        <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon purple"><i className="fa-solid fa-file-invoice" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "عدد الفواتير" : "Total Invoices"}</span>
-            <h2>{purchases.length}</h2>
-            <small>{ar ? "جميع فواتير الشراء" : "All purchase invoices"}</small>
-          </div>
+        <div className="erp-summary-box amber">
+          <span className="erp-summary-title">{ar ? "فواتير آجلة" : "Pending Invoices"}</span>
+          <strong className="erp-summary-count">{breakdown.pending.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.pending.sum)}</strong>
         </div>
 
-        <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon green"><i className="fa-solid fa-circle-check" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "الفواتير المدفوعة" : "Paid Invoices"}</span>
-            <h2>{paidInvoices}</h2>
-            <small>{ar ? "فواتير تم سدادها" : "Successfully paid invoices"}</small>
-          </div>
+        <div className="erp-summary-box slate">
+          <span className="erp-summary-title">{ar ? "مشتريات النهاردة" : "Today's Purchases"}</span>
+          <strong className="erp-summary-count">{breakdown.today.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.today.sum)}</strong>
         </div>
 
-        <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon orange"><i className="fa-solid fa-clock" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "مشتريات اليوم" : "Today's Purchases"}</span>
-            <h2>{formatCurrencyEGP(todayPurchases)}</h2>
-            <small>{ar ? "إجمالي مشتريات اليوم" : "Today's total purchases"}</small>
-          </div>
+        <div className="erp-summary-box">
+          <span className="erp-summary-title">{ar ? "إجمالي المشتريات" : "All Purchases"}</span>
+          <strong className="erp-summary-count">{breakdown.total.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.total.sum)}</strong>
         </div>
-      </div>
+      </section>
 
-      <div className="panel purchases-table-panel">
-        <div className="purchases-table-header">
-          <div>
-            <h3>{ar ? "فواتير المشتريات" : "Purchase Invoices"}</h3>
-            <p>
-              {ar
-                ? `لديك ${purchases.length} فاتورة مسجلة`
-                : `You have ${purchases.length} registered invoices`}
-            </p>
+      {/* Filter Bar */}
+      <section className="erp-filter-card">
+        <div className="erp-filter-field">
+          <label htmlFor="pur-search">{ar ? "بحث" : "Search"}</label>
+          <input
+            id="pur-search"
+            type="text"
+            placeholder={ar ? "دوّر برقم الفاتورة، المورد، أو الصنف..." : "Invoice #, supplier, item..."}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="pur-status">{ar ? "حالة السداد" : "Status"}</label>
+          <select
+            id="pur-status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="ALL">{ar ? "الكل" : "All Statuses"}</option>
+            <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+            <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
+          </select>
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="pur-from">{ar ? "من تاريخ" : "From Date"}</label>
+          <input
+            id="pur-from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="pur-to">{ar ? "إلى تاريخ" : "To Date"}</label>
+          <input
+            id="pur-to"
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <button type="button" className="erp-btn-secondary" onClick={resetFilters}>
+          <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+          <span>{ar ? "إعادة ضبط" : "Reset"}</span>
+        </button>
+      </section>
+
+      {/* Table Card */}
+      <div className="erp-table-card">
+        <div className="erp-table-toolbar">
+          <div className="erp-toolbar-group">
+            <button type="button" className="erp-btn-export" onClick={handleExportList}>
+              <i className="fa-solid fa-file-excel" aria-hidden="true" />
+              <span>{ar ? "تصدير" : "Export"}</span>
+            </button>
+            <span className="erp-count-chip">
+              {filteredPurchases.length} {ar ? "فاتورة" : "Invoices"}
+            </span>
           </div>
 
-          <div className="purchases-search-box">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
-
-            <input
-              type="text"
-              placeholder={
-                ar ? "ابحث عن فاتورة أو مورد..." : "Search invoice or supplier..."
-              }
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-
-            {search && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setPage(1);
-                }}
-                aria-label={ar ? "مسح البحث" : "Clear search"}
-              >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
-              </button>
-            )}
+          <div className="erp-toolbar-group">
+            <button type="button" className="erp-btn-primary" onClick={openAddModal}>
+              <i className="fa-solid fa-plus" aria-hidden="true" />
+              <span>{ar ? "إضافة" : "Add"}</span>
+            </button>
           </div>
         </div>
 
@@ -348,10 +468,10 @@ function Purchases() {
           <table className="transactions-table purchases-table">
             <thead>
               <tr>
-                <th>{ar ? "رقم الفاتورة" : "Invoice ID"}</th>
+                <th>{ar ? "رقم الفاتورة" : "Invoice #"}</th>
                 <th>{ar ? "المورد" : "Supplier"}</th>
                 <th>{ar ? "المنتج" : "Product"}</th>
-                <th>{ar ? "الكمية" : "Quantity"}</th>
+                <th>{ar ? "الكمية" : "Qty"}</th>
                 <th>{ar ? "التاريخ" : "Date"}</th>
                 <th>{ar ? "المبلغ" : "Amount"}</th>
                 <th>{ar ? "الحالة" : "Status"}</th>
@@ -365,17 +485,12 @@ function Purchases() {
                   <tr key={purchase.id}>
                     <td>
                       <strong className="purchases-invoice-id">
-                        #{String(purchase.id).slice(-6)}
+                        #{String(purchase.id).slice(-6).toUpperCase()}
                       </strong>
                     </td>
 
                     <td>
-                      <div className="purchases-supplier-cell">
-                        <div className="purchases-supplier-avatar">
-                          {(purchase.supplier || "?").charAt(0).toUpperCase()}
-                        </div>
-                        <strong>{purchase.supplier}</strong>
-                      </div>
+                      <strong>{purchase.supplier}</strong>
                     </td>
 
                     <td>{purchase.productName || purchase.description}</td>
@@ -383,7 +498,7 @@ function Purchases() {
                     <td>{purchase.date}</td>
 
                     <td className="purchases-amount">
-                      {formatCurrencyEGP(purchase.amount)}
+                      {money(purchase.amount)}
                     </td>
 
                     <td>
@@ -393,8 +508,8 @@ function Purchases() {
                         }`}
                       >
                         {purchase.status === "Paid"
-                          ? ar ? "مدفوعة" : "Paid"
-                          : ar ? "معلّقة" : "Pending"}
+                          ? ar ? "خالصة" : "Paid"
+                          : ar ? "آجلة" : "Pending"}
                       </span>
                     </td>
 
@@ -402,20 +517,20 @@ function Purchases() {
                       <div className="table-actions-row">
                         <button
                           type="button"
-                          className="table-action-btn"
-                          onClick={() => openEditModal(purchase)}
+                          className="table-action-btn print"
+                          onClick={() => openPreview(purchase)}
                         >
-                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
-                          {ar ? "تعديل" : "Edit"}
+                          <i className="fa-solid fa-print" aria-hidden="true" />
+                          <span>{ar ? "طباعة" : "Print"}</span>
                         </button>
 
                         <button
                           type="button"
-                          className="table-action-btn print"
-                          onClick={() => handlePrintInvoice(purchase)}
+                          className="table-action-btn"
+                          onClick={() => openEditModal(purchase)}
                         >
-                          <i className="fa-solid fa-print" aria-hidden="true" />
-                          {ar ? "طباعة" : "Print"}
+                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          <span>{ar ? "تعديل" : "Edit"}</span>
                         </button>
 
                         {canDelete && (
@@ -435,20 +550,13 @@ function Purchases() {
               ) : (
                 <tr>
                   <td colSpan="8" className="purchases-empty">
-                    <span><i className="fa-solid fa-cart-shopping" aria-hidden="true" /></span>
                     <strong>
-                      {search
-                        ? ar ? "لا توجد نتائج" : "No results found"
-                        : ar ? "لا توجد مشتريات حتى الآن" : "No purchases yet"}
+                      {ar ? "مفيش فواتير شراء مطابقة" : "No matching purchase invoices"}
                     </strong>
                     <small>
-                      {search
-                        ? ar
-                          ? "جرّب البحث بكلمة مختلفة."
-                          : "Try searching with a different keyword."
-                        : ar
-                          ? "أضف أول فاتورة مشتريات وستظهر هنا."
-                          : "Create your first purchase invoice and it will appear here."}
+                      {ar
+                        ? "ضيف أول فاتورة شراء وهتظهر هنا علطول."
+                        : "Create your first purchase invoice and it will appear here."}
                     </small>
                   </td>
                 </tr>
@@ -457,10 +565,10 @@ function Purchases() {
           </table>
         </div>
 
-        <div className="purchases-table-footer table-footer-split">
+        <div className="purchases-table-footer table-footer-split" style={{ padding: "12px 16px" }}>
           <span>
             {ar
-              ? `عرض ${paginatedPurchases.length} من ${filteredPurchases.length} فاتورة`
+              ? `ظاهر ${paginatedPurchases.length} من إجمالي ${filteredPurchases.length} فاتورة`
               : `Showing ${paginatedPurchases.length} of ${filteredPurchases.length} invoices`}
           </span>
           <Pagination
@@ -563,8 +671,8 @@ function Purchases() {
                         maxHeight: "190px",
                         overflowY: "auto",
                         background: "#fff",
-                        border: "1px solid #dbe2ea",
-                        borderRadius: "10px",
+                        border: "1px solid #d0d8e0",
+                        borderRadius: "6px",
                         boxShadow: "0 8px 24px rgba(15, 23, 42, 0.12)",
                       }}
                     >
@@ -578,11 +686,11 @@ function Purchases() {
                             style={{
                               display: "block",
                               width: "100%",
-                              padding: "11px 14px",
+                              padding: "10px 14px",
                               border: 0,
                               borderBottom: "1px solid #eef1f5",
                               background: "#fff",
-                              color: "#14213d",
+                              color: "#182322",
                               textAlign: ar ? "right" : "left",
                               cursor: "pointer",
                             }}
@@ -600,7 +708,7 @@ function Purchases() {
                 </div>
 
                 {formData.productId && selectedProduct && (
-                  <small style={{ color: "#16834a" }}>
+                  <small style={{ color: "#1769ff" }}>
                     {ar ? "تم اختيار: " : "Selected: "}
                     {selectedProduct.name}
                   </small>
@@ -630,7 +738,7 @@ function Purchases() {
 
               <div className="purchases-form-group">
                 <label>
-                  {ar ? "سعر شراء الوحدة (EGP)" : "Unit Purchase Price (EGP)"}
+                  {ar ? "سعر شراء القطعة (ج.م)" : "Unit Purchase Price (EGP)"}
                 </label>
                 <input
                   type="number"
@@ -648,7 +756,7 @@ function Purchases() {
                 <label>{ar ? "إجمالي الفاتورة" : "Invoice Total"}</label>
                 <input
                   type="text"
-                  value={formatCurrencyEGP(purchaseAmount)}
+                  value={money(purchaseAmount)}
                   readOnly
                 />
               </div>
@@ -660,8 +768,8 @@ function Purchases() {
                   value={formData.status}
                   onChange={handleChange}
                 >
-                  <option value="Paid">{ar ? "مدفوعة" : "Paid"}</option>
-                  <option value="Pending">{ar ? "معلّقة" : "Pending"}</option>
+                  <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+                  <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
                 </select>
               </div>
 
@@ -690,6 +798,8 @@ function Purchases() {
           </div>
         </div>
       )}
+
+      <PrintPreviewModal documentData={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 }

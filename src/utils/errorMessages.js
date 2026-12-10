@@ -1,37 +1,37 @@
 const CODE_MESSAGES_AR = {
-  INVALID_CREDENTIALS: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-  USER_EXISTS: "يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل.",
-  UNAUTHORIZED: "يرجى تسجيل الدخول للمتابعة.",
-  TOKEN_EXPIRED: "انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى.",
-  INVALID_TOKEN: "رمز الجلسة غير صالح، يرجى تسجيل الدخول مجددًا.",
-  FORBIDDEN: "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
-  INVALID_PASSWORD: "كلمة المرور الحالية غير صحيحة.",
-  VALIDATION_ERROR: "يرجى التأكد من صحة البيانات المدخلة.",
-  CUSTOMER_NOT_FOUND: "العميل غير موجود.",
-  PRODUCT_NOT_FOUND: "المنتج غير موجود.",
-  SALE_NOT_FOUND: "فاتورة البيع غير موجودة.",
-  PURCHASE_NOT_FOUND: "فاتورة المشتريات غير موجودة.",
-  EXPENSE_NOT_FOUND: "المصروف غير موجود.",
-  INSUFFICIENT_STOCK: "الكمية المطلوبة أكبر من المخزون المتاح.",
-  INVALID_RETURN_QUANTITY: "الكمية المطلوبة للإرجاع غير صالحة.",
-  NOT_FOUND: "المورد المطلوب غير موجود.",
+  INVALID_CREDENTIALS: "الإيميل أو كلمة المرور غلط.",
+  USER_EXISTS: "في حساب متسجل بالإيميل ده قبل كده.",
+  UNAUTHORIZED: "لازم تسجل دخول الأول عشان تكمل.",
+  TOKEN_EXPIRED: "الجلسة خلصت، لو سمحت سجل دخول تاني.",
+  INVALID_TOKEN: "الجلسة مش صالحة، سجل دخول من جديد.",
+  FORBIDDEN: "معندكش صلاحية تعمل الخطوة دي.",
+  INVALID_PASSWORD: "كلمة المرور الحالية غلط.",
+  VALIDATION_ERROR: "اتأكد من البيانات اللي دخلتها.",
+  CUSTOMER_NOT_FOUND: "العميل ده مش موجود.",
+  PRODUCT_NOT_FOUND: "الصنف ده مش موجود.",
+  SALE_NOT_FOUND: "فاتورة البيع مش موجودة.",
+  PURCHASE_NOT_FOUND: "فاتورة الشراء مش موجودة.",
+  EXPENSE_NOT_FOUND: "المصروف ده مش موجود.",
+  INSUFFICIENT_STOCK: "الكمية المطلوبة أكبر من اللي موجود في المخزن.",
+  INVALID_RETURN_QUANTITY: "الكمية اللي عايز ترجعها مش مظبوطة.",
+  NOT_FOUND: "الحاجة اللي بتدور عليها مش موجودة.",
 };
 
 const MESSAGE_MAP_AR = {
-  "Invalid email or password": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-  "Email and password are required": "البريد الإلكتروني وكلمة المرور مطلوبان.",
-  "Name, email, and password are required": "الاسم والبريد الإلكتروني وكلمة المرور مطلوبة.",
-  "Please provide a valid email address": "يرجى إدخال بريد إلكتروني صحيح.",
-  "Password must be at least 6 characters": "كلمة المرور يجب ألا تقل عن 6 أحرف.",
-  "An account with this email already exists": "يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل.",
-  "A record with this email already exists": "يوجد سجل مسجل بهذا البريد الإلكتروني بالفعل.",
-  "Current password is incorrect": "كلمة المرور الحالية غير صحيحة.",
-  "Authentication required": "يرجى تسجيل الدخول للمتابعة.",
-  "Session expired. Please log in again.": "انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى.",
-  "You do not have permission to perform this action": "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
-  "Too many requests, please try again later.": "طلبات كثيرة جدًا، يرجى المحاولة بعد قليل.",
-  "Network Error": "تعذر الاتصال بالخادم، تأكد من تشغيل الخادم الخلفي.",
-  "Unexpected network error": "حدث خطأ غير متوقع في الاتصال بالخادم.",
+  "Invalid email or password": "الإيميل أو كلمة المرور غلط.",
+  "Email and password are required": "لازم تكتب الإيميل وكلمة المرور.",
+  "Name, email, and password are required": "لازم تكتب الاسم والإيميل وكلمة المرور.",
+  "Please provide a valid email address": "لو سمحت اكتب إيميل صحيح.",
+  "Password must be at least 6 characters": "كلمة المرور لازم تكون 6 حروف أو أكتر.",
+  "An account with this email already exists": "في حساب متسجل بالإيميل ده قبل كده.",
+  "A record with this email already exists": "البيانات دي متسجلة بالإيميل ده قبل كده.",
+  "Current password is incorrect": "كلمة المرور الحالية غلط.",
+  "Authentication required": "لازم تسجل دخول الأول.",
+  "Session expired. Please log in again.": "الجلسة خلصت، سجل دخول تاني.",
+  "You do not have permission to perform this action": "معندكش صلاحية تعمل الخطوة دي.",
+  "Too many requests, please try again later.": "في طلبات كتير ورا بعض، جرب تاني بعد شوية.",
+  "Network Error": "مفيش اتصال بالسيرفر، اتأكد إنه شغال.",
+  "Unexpected network error": "حصلت مشكلة في الاتصال بالسيرفر.",
 };
 
 /**
@@ -52,15 +52,15 @@ export function getLocalizedError(err, isArabic, fallbackAr = "حدث خطأ غ�
   }
 
   if (raw.toLowerCase().includes("network") || raw.toLowerCase().includes("timeout")) {
-    return "تعذر الاتصال بالخادم، تأكد من تشغيل الخادم الخلفي.";
+    return "مفيش اتصال بالسيرفر، اتأكد إنه شغال.";
   }
 
   if (raw.toLowerCase().includes("already exists")) {
-    return "هذه البيانات مسجلة بالفعل في النظام.";
+    return "البيانات دي متسجلة قبل كده.";
   }
 
   if (raw.toLowerCase().includes("exceeds available stock")) {
-    return "الكمية المطلوبة أكبر من المخزون المتاح.";
+    return "الكمية المطلوبة أكبر من اللي موجود في المخزن.";
   }
 
   return fallbackAr;

@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
+import PrintPreviewModal from "../components/PrintPreviewModal";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
 import { useEscapeKey } from "../hooks/useEscapeKey";
-import { formatCurrencyEGP, getTodayDate } from "../utils/formatters";
-import { printSalesInvoice } from "../utils/invoiceTemplates";
+import { formatLocalizedMoney, getTodayDate } from "../utils/formatters";
 
 const PAGE_SIZE = 10;
 
@@ -28,11 +28,16 @@ export default function Sales() {
   const today = useMemo(() => getTodayDate(), []);
 
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
+
   const [showModal, setShowModal] = useState(false);
   const [editingSale, setEditingSale] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const selectedProduct = useMemo(
     () => products.find((p) => String(p.id) === String(formData.productId)),
@@ -50,32 +55,58 @@ export default function Sales() {
 
   const unitPrice = Number(selectedProduct?.price || 0);
   const totalAmount = unitPrice * quantity;
+  const money = useCallback(
+    (val) => formatLocalizedMoney(val, ar, { minDecimals: 2, maxDecimals: 2 }),
+    [ar]
+  );
 
-  const { totalSales, todaySales, paidInvoices } = useMemo(() => {
-    let total = 0;
-    let todayTotal = 0;
-    let paidCount = 0;
+  const breakdown = useMemo(() => {
+    const stats = {
+      paid: { count: 0, sum: 0 },
+      pending: { count: 0, sum: 0 },
+      today: { count: 0, sum: 0 },
+      total: { count: sales.length, sum: 0 },
+    };
 
     for (const sale of sales) {
       const amount = Number(sale.amount || 0);
-      total += amount;
-      if (sale.date === today) todayTotal += amount;
-      if (sale.status === "Paid") paidCount += 1;
+      stats.total.sum += amount;
+      if (sale.status === "Paid") {
+        stats.paid.count += 1;
+        stats.paid.sum += amount;
+      } else {
+        stats.pending.count += 1;
+        stats.pending.sum += amount;
+      }
+      if (sale.date === today) {
+        stats.today.count += 1;
+        stats.today.sum += amount;
+      }
     }
 
-    return { totalSales: total, todaySales: todayTotal, paidInvoices: paidCount };
+    return stats;
   }, [sales, today]);
 
   const filteredSales = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return sales;
 
-    return sales.filter((sale) =>
-      `${sale.id} ${sale.customer || ""} ${sale.description || ""}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [sales, search]);
+    return sales.filter((sale) => {
+      const matchesStatus =
+        statusFilter === "ALL" || sale.status === statusFilter;
+
+      const d = sale.date || "";
+      const matchesFrom = !dateFrom || d >= dateFrom;
+      const matchesTo = !dateTo || d <= dateTo;
+
+      const matchesSearch =
+        !query ||
+        `${sale.id} ${sale.customer || ""} ${sale.productName || ""} ${sale.description || ""}`
+          .toLowerCase()
+          .includes(query);
+
+      return matchesStatus && matchesFrom && matchesTo && matchesSearch;
+    });
+  }, [sales, search, statusFilter, dateFrom, dateTo]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSales.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -83,6 +114,14 @@ export default function Sales() {
     () => filteredSales.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filteredSales, safePage]
   );
+
+  const resetFilters = () => {
+    setSearch("");
+    setStatusFilter("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  };
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -117,13 +156,77 @@ export default function Sales() {
 
   useEscapeKey(showModal, closeModal);
 
+  function openPreview(sale) {
+    const product = products.find((item) => String(item.id) === String(sale.productId));
+    const customer = customers.find((item) => String(item.id) === String(sale.customerId));
+    const productName = sale.productName || product?.name || sale.description || "—";
+    const qty = Number(sale.quantity || 1);
+    const price = Number(sale.unitPrice || product?.price || 0);
+    const amount = Number(sale.amount || qty * price);
+    const docNum = String(sale.id).slice(-8).toUpperCase();
+
+    setPreviewDoc({
+      kind: "sale",
+      titleAr: "فاتورة بيع",
+      titleEn: "Sales Invoice",
+      number: docNum,
+      date: sale.date || today,
+      statusLabel: sale.status === "Paid" ? (ar ? "خالصة" : "Paid") : (ar ? "آجلة" : "Pending"),
+      partyLabelAr: "العميل",
+      partyLabelEn: "Customer",
+      partyName: sale.customer || customer?.name || "—",
+      partyMeta: customer?.phone ? `${ar ? "الهاتف:" : "Phone:"} ${customer.phone}` : "",
+      columns: [
+        { key: "line", labelAr: "السطر", labelEn: "#" },
+        { key: "code", labelAr: "كود الصنف", labelEn: "SKU" },
+        { key: "item", labelAr: "الصنف / البيان", labelEn: "Item" },
+        { key: "qty", labelAr: "الكمية", labelEn: "Qty" },
+        { key: "price", labelAr: "سعر الوحدة", labelEn: "Unit Price" },
+        { key: "total", labelAr: "الإجمالي", labelEn: "Total" },
+      ],
+      rows: [
+        {
+          line: 1,
+          code: String(sale.productId || "").slice(-6).toUpperCase() || "PRD",
+          item: productName,
+          qty,
+          price: price.toFixed(2),
+          total: amount.toFixed(2),
+        },
+      ],
+      totalAmount: amount,
+    });
+  }
+
+  async function handleExportList() {
+    try {
+      const XLSX = await import("xlsx");
+      const rows = filteredSales.map((s) => ({
+        [ar ? "رقم الفاتورة" : "Invoice #"]: String(s.id).slice(-8).toUpperCase(),
+        [ar ? "العميل" : "Customer"]: s.customer,
+        [ar ? "البيان" : "Description"]: s.productName || s.description,
+        [ar ? "الكمية" : "Quantity"]: Number(s.quantity || 0),
+        [ar ? "التاريخ" : "Date"]: s.date,
+        [ar ? "المبلغ" : "Amount"]: Number(s.amount || 0),
+        [ar ? "الحالة" : "Status"]: s.status,
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Sales");
+      XLSX.writeFile(wb, `Mizan-Sales-${getTodayDate()}.xlsx`);
+      showToast(ar ? "تم تصدير فواتير البيع بنجاح" : "Sales exported to Excel", "success");
+    } catch {
+      showToast(ar ? "مش قادرين نصدر الملف دلوقتي" : "Failed to export Excel", "error");
+    }
+  }
+
   async function handleDelete(sale) {
     const confirmed = await confirm({
-      title: ar ? "حذف فاتورة البيع" : "Delete Sales Invoice",
+      title: ar ? "مسح فاتورة البيع" : "Delete Sales Invoice",
       message: ar
-        ? `هل تريد حذف الفاتورة #${String(sale.id).slice(-6)}؟ سيتم استرجاع الكمية للمخزون تلقائيًا.`
+        ? `متأكد إنك عايز تمسح الفاتورة #${String(sale.id).slice(-6)}؟ الكمية هترجع المخزن تلقائي.`
         : `Delete invoice #${String(sale.id).slice(-6)}? Stock will be restored automatically.`,
-      confirmText: ar ? "حذف الفاتورة" : "Delete",
+      confirmText: ar ? "امسح الفاتورة" : "Delete",
       cancelText: ar ? "إلغاء" : "Cancel",
       tone: "danger",
     });
@@ -131,9 +234,9 @@ export default function Sales() {
 
     try {
       await deleteSale(sale.id);
-      showToast(ar ? "تم حذف الفاتورة بنجاح" : "Sale invoice deleted", "success");
+      showToast(ar ? "تم مسح الفاتورة بنجاح" : "Sale invoice deleted", "success");
     } catch (err) {
-      showToast(getLocalizedError(err, ar, "تعذر حذف الفاتورة.", "Failed to delete invoice."), "error");
+      showToast(getLocalizedError(err, ar, "معرفناش نمسح الفاتورة.", "Failed to delete invoice."), "error");
     }
   }
 
@@ -141,13 +244,13 @@ export default function Sales() {
     e.preventDefault();
 
     if (!formData.customerId || !formData.productId) {
-      showToast(ar ? "من فضلك اختر العميل والمنتج." : "Select a customer and product.", "error");
+      showToast(ar ? "لو سمحت اختار العميل والصنف." : "Select a customer and product.", "error");
       return;
     }
 
     if (!Number.isInteger(quantity) || quantity < 1) {
       showToast(
-        ar ? "الكمية يجب أن تكون رقمًا صحيحًا أكبر من صفر." : "Quantity must be a whole number greater than zero.",
+        ar ? "الكمية لازم تكون رقم صحيح أكبر من صفر." : "Quantity must be a whole number greater than zero.",
         "error"
       );
       return;
@@ -164,132 +267,158 @@ export default function Sales() {
 
       if (editingSale) {
         await updateSale(editingSale.id, payload);
-        showToast(ar ? "تم تحديث الفاتورة بنجاح" : "Sales invoice updated", "success");
+        showToast(ar ? "تم تعديل الفاتورة بنجاح" : "Sales invoice updated", "success");
       } else {
         await createSale(payload);
-        showToast(ar ? "تم إنشاء فاتورة البيع بنجاح" : "Sales invoice created", "success");
+        showToast(ar ? "تم تسجيل فاتورة البيع بنجاح" : "Sales invoice created", "success");
       }
 
       closeModal();
     } catch (err) {
-      showToast(getLocalizedError(err, ar, "تعذر حفظ الفاتورة.", "Failed to save invoice."), "error");
+      showToast(getLocalizedError(err, ar, "معرفناش نحفظ الفاتورة.", "Failed to save invoice."), "error");
     } finally {
       setSubmitting(false);
     }
   }
 
-  function handlePrintInvoice(sale) {
-    const opened = printSalesInvoice({ sale, products, customers, isArabic: ar });
-    if (!opened) {
-      showToast(
-        ar
-          ? "يرجى السماح بفتح النوافذ المنبثقة لطباعة الفاتورة."
-          : "Please allow pop-ups to print the invoice.",
-        "error"
-      );
-    }
-  }
-
   return (
     <div className="sales-page">
-      <div className="sales-header">
+      <div className="erp-module-header">
         <div>
           <span className="dashboard-eyebrow">
             {ar ? "إدارة المبيعات" : "SALES MANAGEMENT"}
           </span>
-          <h1 className="sales-title">{ar ? "المبيعات" : "Sales"}</h1>
+          <h1>{ar ? "فواتير البيع" : "Sales Invoices"}</h1>
           <p>
             {ar
-              ? "تابع عمليات البيع وإدارة فواتير العملاء من مكان واحد."
-              : "Track sales operations and manage customer invoices in one place."}
+              ? "تابع فواتير العملاء وحالات التحصيل واطبع أي فاتورة A4 بسهولة."
+              : "Issue and track customer invoices, payment status, and A4 print previews."}
           </p>
         </div>
 
         <button
           type="button"
-          className="primary-btn sales-create-btn"
+          className="erp-btn-primary"
           onClick={openAddModal}
         >
           <i className="fa-solid fa-plus" aria-hidden="true" />
-          {ar ? "إنشاء عملية بيع" : "Create Sale"}
+          <span>{ar ? "فاتورة بيع جديدة" : "New Sales Invoice"}</span>
         </button>
       </div>
 
-      <div className="sales-stats">
-        <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon blue"><i className="fa-solid fa-arrow-trend-up" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "إجمالي المبيعات" : "Total Sales"}</span>
-            <h2>{formatCurrencyEGP(totalSales)}</h2>
-            <small>{ar ? "قيمة جميع عمليات البيع" : "Total sales revenue"}</small>
-          </div>
+      {/* 4-Column Breakdown Strip */}
+      <section className="erp-summary-strip">
+        <div className="erp-summary-box">
+          <span className="erp-summary-title">{ar ? "فواتير خالصة" : "Paid Invoices"}</span>
+          <strong className="erp-summary-count">{breakdown.paid.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.paid.sum)}</strong>
         </div>
 
-        <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon purple"><i className="fa-solid fa-file-invoice" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "عدد الفواتير" : "Total Invoices"}</span>
-            <h2>{sales.length}</h2>
-            <small>{ar ? "جميع فواتير البيع" : "All sales invoices"}</small>
-          </div>
+        <div className="erp-summary-box amber">
+          <span className="erp-summary-title">{ar ? "فواتير آجلة" : "Pending Invoices"}</span>
+          <strong className="erp-summary-count">{breakdown.pending.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.pending.sum)}</strong>
         </div>
 
-        <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon green"><i className="fa-solid fa-circle-check" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "الفواتير المدفوعة" : "Paid Invoices"}</span>
-            <h2>{paidInvoices}</h2>
-            <small>{ar ? "فواتير تم سدادها" : "Successfully paid invoices"}</small>
-          </div>
+        <div className="erp-summary-box slate">
+          <span className="erp-summary-title">{ar ? "مبيعات النهاردة" : "Today's Sales"}</span>
+          <strong className="erp-summary-count">{breakdown.today.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.today.sum)}</strong>
         </div>
 
-        <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon orange"><i className="fa-solid fa-clock" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "مبيعات اليوم" : "Today's Sales"}</span>
-            <h2>{formatCurrencyEGP(todaySales)}</h2>
-            <small>{ar ? "إجمالي مبيعات اليوم" : "Today's total revenue"}</small>
-          </div>
+        <div className="erp-summary-box">
+          <span className="erp-summary-title">{ar ? "إجمالي المبيعات" : "All Sales"}</span>
+          <strong className="erp-summary-count">{breakdown.total.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.total.sum)}</strong>
         </div>
-      </div>
+      </section>
 
-      <div className="panel sales-table-panel">
-        <div className="sales-table-header">
-          <div>
-            <h3>{ar ? "فواتير المبيعات" : "Sales Invoices"}</h3>
-            <p>
-              {ar
-                ? `لديك ${sales.length} فاتورة مسجلة`
-                : `You have ${sales.length} registered invoices`}
-            </p>
+      {/* Filter Bar */}
+      <section className="erp-filter-card">
+        <div className="erp-filter-field">
+          <label htmlFor="sales-search">{ar ? "بحث" : "Search"}</label>
+          <input
+            id="sales-search"
+            type="text"
+            placeholder={ar ? "دوّر برقم الفاتورة، العميل، أو الصنف..." : "Invoice #, customer, item..."}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="sales-status">{ar ? "حالة السداد" : "Status"}</label>
+          <select
+            id="sales-status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="ALL">{ar ? "الكل" : "All Statuses"}</option>
+            <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+            <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
+          </select>
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="sales-from">{ar ? "من تاريخ" : "From Date"}</label>
+          <input
+            id="sales-from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="sales-to">{ar ? "إلى تاريخ" : "To Date"}</label>
+          <input
+            id="sales-to"
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <button type="button" className="erp-btn-secondary" onClick={resetFilters}>
+          <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+          <span>{ar ? "إعادة ضبط" : "Reset"}</span>
+        </button>
+      </section>
+
+      {/* Table Card */}
+      <div className="erp-table-card">
+        <div className="erp-table-toolbar">
+          <div className="erp-toolbar-group">
+            <button type="button" className="erp-btn-export" onClick={handleExportList}>
+              <i className="fa-solid fa-file-excel" aria-hidden="true" />
+              <span>{ar ? "تصدير" : "Export"}</span>
+            </button>
+            <span className="erp-count-chip">
+              {filteredSales.length} {ar ? "فاتورة" : "Invoices"}
+            </span>
           </div>
 
-          <div className="sales-search-box">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder={
-                ar ? "ابحث عن فاتورة أو عميل..." : "Search invoice or customer..."
-              }
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-
-            {search && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setPage(1);
-                }}
-                aria-label={ar ? "مسح البحث" : "Clear search"}
-              >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
-              </button>
-            )}
+          <div className="erp-toolbar-group">
+            <button type="button" className="erp-btn-primary" onClick={openAddModal}>
+              <i className="fa-solid fa-plus" aria-hidden="true" />
+              <span>{ar ? "إضافة" : "Add"}</span>
+            </button>
           </div>
         </div>
 
@@ -297,9 +426,10 @@ export default function Sales() {
           <table className="transactions-table sales-table">
             <thead>
               <tr>
-                <th>{ar ? "رقم الفاتورة" : "Invoice ID"}</th>
+                <th>{ar ? "رقم الفاتورة" : "Invoice #"}</th>
                 <th>{ar ? "العميل" : "Customer"}</th>
-                <th>{ar ? "البيان" : "Description"}</th>
+                <th>{ar ? "الصنف / البيان" : "Description"}</th>
+                <th>{ar ? "الكمية" : "Qty"}</th>
                 <th>{ar ? "التاريخ" : "Date"}</th>
                 <th>{ar ? "المبلغ" : "Amount"}</th>
                 <th>{ar ? "الحالة" : "Status"}</th>
@@ -310,18 +440,23 @@ export default function Sales() {
             <tbody>
               {paginatedSales.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: "center", padding: "25px" }}>
-                    {ar ? "لا توجد فواتير مبيعات." : "No sales invoices found."}
+                  <td colSpan="8" style={{ textAlign: "center", padding: "28px" }}>
+                    {ar ? "مفيش فواتير بيع مطابقة للبحث." : "No matching sales invoices found."}
                   </td>
                 </tr>
               ) : (
                 paginatedSales.map((sale) => (
                   <tr key={sale.id}>
-                    <td>#{String(sale.id).slice(-6)}</td>
+                    <td>
+                      <strong>#{String(sale.id).slice(-6).toUpperCase()}</strong>
+                    </td>
                     <td>{sale.customer}</td>
-                    <td>{sale.description}</td>
+                    <td>{sale.productName || sale.description}</td>
+                    <td>{sale.quantity || 1}</td>
                     <td>{sale.date}</td>
-                    <td>{formatCurrencyEGP(sale.amount)}</td>
+                    <td>
+                      <strong>{money(sale.amount)}</strong>
+                    </td>
                     <td>
                       <span
                         className={
@@ -331,28 +466,28 @@ export default function Sales() {
                         }
                       >
                         {sale.status === "Paid"
-                          ? ar ? "مدفوعة" : "Paid"
-                          : ar ? "معلّقة" : "Pending"}
+                          ? ar ? "خالصة" : "Paid"
+                          : ar ? "آجلة" : "Pending"}
                       </span>
                     </td>
                     <td>
                       <div className="table-actions-row">
                         <button
                           type="button"
-                          className="table-action-btn"
-                          onClick={() => openEditModal(sale)}
+                          className="table-action-btn print"
+                          onClick={() => openPreview(sale)}
                         >
-                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
-                          {ar ? "تعديل" : "Edit"}
+                          <i className="fa-solid fa-print" aria-hidden="true" />
+                          <span>{ar ? "طباعة" : "Print"}</span>
                         </button>
 
                         <button
                           type="button"
-                          className="table-action-btn print"
-                          onClick={() => handlePrintInvoice(sale)}
+                          className="table-action-btn"
+                          onClick={() => openEditModal(sale)}
                         >
-                          <i className="fa-solid fa-print" aria-hidden="true" />
-                          {ar ? "طباعة" : "Print"}
+                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          <span>{ar ? "تعديل" : "Edit"}</span>
                         </button>
 
                         {canDelete && (
@@ -374,10 +509,10 @@ export default function Sales() {
           </table>
         </div>
 
-        <div className="sales-table-footer table-footer-split">
+        <div className="sales-table-footer table-footer-split" style={{ padding: "12px 16px" }}>
           <span>
             {ar
-              ? `عرض ${paginatedSales.length} من ${filteredSales.length} فاتورة`
+              ? `ظاهر ${paginatedSales.length} من إجمالي ${filteredSales.length} فاتورة`
               : `Showing ${paginatedSales.length} of ${filteredSales.length} invoices`}
           </span>
           <Pagination
@@ -411,7 +546,7 @@ export default function Sales() {
                 </h2>
                 <p>
                   {ar
-                    ? "اختر العميل والمنتج وحدد الكمية."
+                    ? "اختار العميل والصنف واكتب الكمية."
                     : "Select a customer and product, then enter quantity."}
                 </p>
               </div>
@@ -435,7 +570,7 @@ export default function Sales() {
                   onChange={handleChange}
                   required
                 >
-                  <option value="">{ar ? "اختر العميل" : "Select customer"}</option>
+                  <option value="">{ar ? "اختار العميل" : "Select customer"}</option>
                   {customers.map((customer) => (
                     <option key={customer.id} value={customer.id}>
                       {customer.name}
@@ -446,7 +581,7 @@ export default function Sales() {
                 {customers.length === 0 && (
                   <small>
                     {ar
-                      ? "لا يوجد عملاء. أضف عميلاً أولاً."
+                      ? "مفيش عملاء لسه. ضيف عميل الأول."
                       : "No customers available. Add a customer first."}
                   </small>
                 )}
@@ -460,11 +595,11 @@ export default function Sales() {
                   onChange={handleChange}
                   required
                 >
-                  <option value="">{ar ? "اختر المنتج" : "Select product"}</option>
+                  <option value="">{ar ? "اختار الصنف" : "Select product"}</option>
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
-                      {product.name} — {formatCurrencyEGP(product.price)} (
-                      {ar ? "المتاح" : "Available"}:{" "}
+                      {product.name} — {money(product.price)} (
+                      {ar ? "الموجود" : "Available"}:{" "}
                       {Number(product.stock || 0) +
                         (editingSale &&
                         String(editingSale.productId) === String(product.id)
@@ -478,7 +613,7 @@ export default function Sales() {
                 {products.length === 0 && (
                   <small>
                     {ar
-                      ? "لا توجد منتجات. أضف منتجاً أولاً."
+                      ? "مفيش أصناف لسه. ضيف صنف الأول."
                       : "No products available. Add a product first."}
                   </small>
                 )}
@@ -501,10 +636,10 @@ export default function Sales() {
                   <small>
                     {editingSale
                       ? ar
-                        ? `المتاح بعد احتساب الفاتورة القديمة: ${availableStock} وحدة`
+                        ? `المتاح بعد حساب الفاتورة القديمة: ${availableStock} قطعة`
                         : `Available including old invoice: ${availableStock} units`
                       : ar
-                        ? `المتاح في المخزون: ${availableStock} وحدة`
+                        ? `الموجود في المخزن: ${availableStock} قطعة`
                         : `Available in stock: ${availableStock} units`}
                   </small>
                 )}
@@ -517,15 +652,15 @@ export default function Sales() {
                   value={formData.status}
                   onChange={handleChange}
                 >
-                  <option value="Paid">{ar ? "مدفوعة" : "Paid"}</option>
-                  <option value="Pending">{ar ? "معلّقة" : "Pending"}</option>
+                  <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+                  <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
                 </select>
               </div>
 
               <div className="sales-form-group">
                 <label>{ar ? "الإجمالي المتوقع" : "Estimated Total"}</label>
                 <div>
-                  <strong>{formatCurrencyEGP(totalAmount)}</strong>
+                  <strong>{money(totalAmount)}</strong>
                 </div>
               </div>
 
@@ -550,6 +685,8 @@ export default function Sales() {
           </div>
         </div>
       )}
+
+      <PrintPreviewModal documentData={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 }
