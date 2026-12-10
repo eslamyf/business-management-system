@@ -11,10 +11,15 @@ async function connectDB(uri = env.MONGODB_URI) {
   if (!connectionPromise) {
     mongoose.set("strictQuery", true);
 
+    const isServerless = Boolean(process.env.VERCEL);
+
     connectionPromise = mongoose
       .connect(uri, {
         autoIndex: env.NODE_ENV !== "production",
-        serverSelectionTimeoutMS: 8_000,
+        serverSelectionTimeoutMS: isServerless ? 10_000 : 20_000,
+        connectTimeoutMS: isServerless ? 10_000 : 20_000,
+        socketTimeoutMS: 45_000,
+        family: 4,
         maxPoolSize: 10,
       })
       .then((conn) => {
