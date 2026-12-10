@@ -2,8 +2,25 @@ const env = require("./config/env");
 const { connectDB, disconnectDB } = require("./config/db");
 const createApp = require("./app");
 
+async function connectWithRetry(retries = 3, delayMs = 2000) {
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      await connectDB();
+      return;
+    } catch (error) {
+      if (attempt === retries) {
+        throw error;
+      }
+      console.warn(
+        `MongoDB connection attempt ${attempt}/${retries} failed (${error.message}). Retrying in ${delayMs / 1000}s...`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 async function start() {
-  await connectDB();
+  await connectWithRetry();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
