@@ -1,27 +1,22 @@
 import axios from "axios";
 
-export const TOKEN_STORAGE_KEY = "nexora-token";
-
 const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
+
+// Wipe any legacy token from browser storage so zero credentials exist in localStorage/sessionStorage
+try {
+  localStorage.removeItem("nexora-token");
+  sessionStorage.removeItem("nexora-token");
+} catch {
+  // Ignore storage cleanup errors
+}
 
 const API = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 20000,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
-});
-
-API.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return config;
 });
 
 API.interceptors.response.use(
@@ -30,14 +25,10 @@ API.interceptors.response.use(
     const status = error.response?.status;
     const isAuthEndpoint =
       error.config?.url?.includes("/auth/login") ||
-      error.config?.url?.includes("/auth/register");
+      error.config?.url?.includes("/auth/register") ||
+      error.config?.url?.includes("/auth/me");
 
     if (status === 401 && !isAuthEndpoint) {
-      try {
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
-      } catch {
-        // Ignore storage errors
-      }
       window.dispatchEvent(new Event("nexora:unauthorized"));
     }
 

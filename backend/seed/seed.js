@@ -1,6 +1,7 @@
 const { connectDB, disconnectDB } = require("../config/db");
 const User = require("../models/User");
 const Setting = require("../models/Setting");
+const { ensureErpFoundation } = require("./erpSeed");
 
 async function seed() {
   await connectDB();
@@ -30,6 +31,9 @@ async function seed() {
     });
     console.log("Seeded default system settings.");
   }
+
+  await ensureErpFoundation(admin._id);
+  console.log("Ensured Egyptian ERP foundation (Company, Branch, CoA, Fiscal Year, Roles).");
 
   await disconnectDB();
 }

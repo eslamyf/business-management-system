@@ -22,6 +22,15 @@ const Sales = lazy(() => import("./pages/Sales"));
 const Purchases = lazy(() => import("./pages/Purchases"));
 const Returns = lazy(() => import("./pages/Returns"));
 const Accounting = lazy(() => import("./pages/Accounting"));
+const GeneralLedger = lazy(() => import("./pages/GeneralLedger"));
+const Treasury = lazy(() => import("./pages/Treasury"));
+const SalesErp = lazy(() => import("./pages/SalesErp"));
+const TaxEta = lazy(() => import("./pages/TaxEta"));
+const PurchasingErp = lazy(() => import("./pages/PurchasingErp"));
+const FinancialReports = lazy(() => import("./pages/FinancialReports"));
+const HrPayroll = lazy(() => import("./pages/HrPayroll"));
+const AssetsAndProjects = lazy(() => import("./pages/AssetsAndProjects"));
+const CrmAndDesigner = lazy(() => import("./pages/CrmAndDesigner"));
 const Expenses = lazy(() => import("./pages/Expenses"));
 const StockMovements = lazy(() => import("./pages/StockMovements"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -93,6 +102,15 @@ function DashboardLayout() {
                   <Route path="/stock-movements" element={<StockMovements />} />
                   <Route path="/expenses" element={<Expenses />} />
                   <Route path="/accounting" element={<Accounting />} />
+                  <Route path="/general-ledger" element={<GeneralLedger />} />
+                  <Route path="/treasury" element={<Treasury />} />
+                  <Route path="/sales-erp" element={<SalesErp />} />
+                  <Route path="/tax-eta" element={<TaxEta />} />
+                  <Route path="/purchasing-erp" element={<PurchasingErp />} />
+                  <Route path="/reports" element={<FinancialReports />} />
+                  <Route path="/hr-payroll" element={<HrPayroll />} />
+                  <Route path="/assets-projects" element={<AssetsAndProjects />} />
+                  <Route path="/crm-erp" element={<CrmAndDesigner />} />
                   <Route path="/settings" element={<Settings />} />
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />

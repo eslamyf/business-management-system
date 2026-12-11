@@ -17,6 +17,16 @@ const returnsRoutes = require("./routes/returns");
 const stockMovementsRoutes = require("./routes/stockMovements");
 const expensesRoutes = require("./routes/expenses");
 const systemRoutes = require("./routes/system");
+const orgRoutes = require("./routes/org");
+const accountingRoutes = require("./routes/accounting");
+const treasuryRoutes = require("./routes/treasury");
+const salesErpRoutes = require("./routes/salesErp");
+const taxEtaRoutes = require("./routes/taxEta");
+const purchasingRoutes = require("./routes/purchasing");
+const reportsRoutes = require("./routes/reports");
+const hrRoutes = require("./routes/hr");
+const assetsProjectsRoutes = require("./routes/assetsProjects");
+const erpExtrasRoutes = require("./routes/erpExtras");
 
 function createApp() {
   const app = express();
@@ -33,7 +43,8 @@ function createApp() {
         return callback(null, false);
       },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Company-Id", "X-Branch-Id"],
+      credentials: true,
     })
   );
 
@@ -89,6 +100,16 @@ function createApp() {
   app.use("/api/returns", returnsRoutes);
   app.use("/api/stock-movements", stockMovementsRoutes);
   app.use("/api/expenses", expensesRoutes);
+  app.use("/api/org", orgRoutes);
+  app.use("/api/accounting", accountingRoutes);
+  app.use("/api/treasury", treasuryRoutes);
+  app.use("/api/erp-sales", salesErpRoutes);
+  app.use("/api/tax-eta", taxEtaRoutes);
+  app.use("/api/purchasing", purchasingRoutes);
+  app.use("/api/reports", reportsRoutes);
+  app.use("/api/hr", hrRoutes);
+  app.use("/api/assets-projects", assetsProjectsRoutes);
+  app.use("/api/erp", erpExtrasRoutes);
   app.use("/api", systemRoutes);
 
   app.use(notFoundHandler);

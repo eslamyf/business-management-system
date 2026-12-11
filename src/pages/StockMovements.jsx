@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
-import { useToast } from "../context/toastContext";
-import { exportStockMovementsToExcel } from "../utils/exportExcel";
+import ExportMenu from "../components/ExportMenu";
 
 function getAdjustmentDifference(movement) {
   return Number(movement.stockAfter || 0) - Number(movement.stockBefore || 0);
@@ -10,7 +9,6 @@ function getAdjustmentDifference(movement) {
 
 export default function StockMovements() {
   const { language } = useLanguage();
-  const { showToast } = useToast();
   const ar = language === "ar";
   const { stockMovements = [] } = useData();
 
@@ -19,7 +17,6 @@ export default function StockMovements() {
   const [productFilter, setProductFilter] = useState("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [isExporting, setIsExporting] = useState(false);
 
   const uniqueProducts = useMemo(() => {
     const productsMap = new Map();
@@ -153,30 +150,19 @@ export default function StockMovements() {
     setEndDate("");
   }
 
-  async function handleExportToExcel() {
-    if (filteredMovements.length === 0 || isExporting) return;
-
-    setIsExporting(true);
-    try {
-      await exportStockMovementsToExcel({
-        movements: filteredMovements,
-        isArabic: ar,
-        getMovementLabel,
-        getQuantityLabel,
-        getReferenceLabel,
-      });
-    } catch (error) {
-      console.error("Failed to export stock movements:", error);
-      showToast(
-        ar
-          ? "حدث خطأ أثناء تصدير ملف Excel."
-          : "An error occurred while exporting to Excel.",
-        "error"
-      );
-    } finally {
-      setIsExporting(false);
-    }
-  }
+  const exportRows = useMemo(
+    () =>
+      filteredMovements.map((movement) => ({
+        [ar ? "المنتج" : "Product"]: movement.productName || "-",
+        [ar ? "نوع الحركة" : "Movement"]: getMovementLabel(movement),
+        [ar ? "الكمية" : "Quantity"]: getQuantityLabel(movement),
+        [ar ? "قبل الحركة" : "Before"]: Number(movement.stockBefore || 0),
+        [ar ? "بعد الحركة" : "After"]: Number(movement.stockAfter || 0),
+        [ar ? "المرجع" : "Reference"]: getReferenceLabel(movement),
+        [ar ? "التاريخ" : "Date"]: movement.date || "-",
+      })),
+    [ar, filteredMovements, getMovementLabel, getQuantityLabel, getReferenceLabel]
+  );
 
   const hasActiveFilters =
     search ||
@@ -399,31 +385,11 @@ export default function StockMovements() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleExportToExcel}
-            disabled={filteredMovements.length === 0 || isExporting}
-            style={{
-              border: "none",
-              background: "#16a34a",
-              color: "#fff",
-              borderRadius: "8px",
-              padding: "10px 14px",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "7px",
-              cursor:
-                filteredMovements.length === 0 || isExporting
-                  ? "not-allowed"
-                  : "pointer",
-              opacity: filteredMovements.length === 0 || isExporting ? 0.5 : 1,
-            }}
-          >
-            <i className="fa-solid fa-file-excel" aria-hidden="true" />
-            {isExporting
-              ? ar ? "جاري التصدير..." : "Exporting..."
-              : ar ? "تصدير Excel" : "Export Excel"}
-          </button>
+          <ExportMenu
+            rows={exportRows}
+            fileName="NEXORA-Stock-Movements"
+            title={ar ? "سجل حركات المخزون" : "Stock Movements Report"}
+          />
         </div>
 
         <div className="transactions-table-wrap">

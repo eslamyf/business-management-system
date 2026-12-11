@@ -1,6 +1,6 @@
 const User = require("../models/User");
 const AppError = require("../errors/AppError");
-const { signToken } = require("../middleware/auth");
+const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,6 +40,7 @@ async function register(req, res, next) {
     });
 
     const token = signToken(user);
+    setAuthCookie(res, token);
 
     return res.status(201).json({
       message: "Account created successfully",
@@ -71,6 +72,7 @@ async function login(req, res, next) {
     }
 
     const token = signToken(user);
+    setAuthCookie(res, token);
 
     return res.json({
       message: "Logged in successfully",
@@ -84,6 +86,11 @@ async function login(req, res, next) {
 
 async function getMe(req, res) {
   return res.json({ user: req.user.toJSON() });
+}
+
+async function logout(req, res) {
+  clearAuthCookie(res);
+  return res.json({ message: "Logged out successfully" });
 }
 
 async function updateProfile(req, res, next) {
@@ -123,6 +130,7 @@ async function updateProfile(req, res, next) {
 module.exports = {
   register,
   login,
+  logout,
   getMe,
   updateProfile,
 };

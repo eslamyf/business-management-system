@@ -14,6 +14,12 @@ const CODE_MESSAGES_AR = {
   EXPENSE_NOT_FOUND: "المصروف غير موجود.",
   INSUFFICIENT_STOCK: "الكمية المطلوبة أكبر من المخزون المتاح.",
   INVALID_RETURN_QUANTITY: "الكمية المطلوبة للإرجاع غير صالحة.",
+  UNBALANCED_JOURNAL: "القيد المحاسبي غير متزن (إجمالي المدين لا يساوي إجمالي الدائن).",
+  ACCOUNT_NOT_POSTABLE: "لا يمكن الترحيل على حساب رئيسي (مجموعة)؛ اختر حسابًا فرعيًا.",
+  ACCOUNT_INACTIVE: "الحساب المختار غير فعّال.",
+  FISCAL_PERIOD_CLOSED: "الفترة المالية مغلقة ولا تسمح بالترحيل.",
+  FISCAL_YEAR_CLOSED: "السنة المالية مغلقة ولا تسمح بالترحيل.",
+  FISCAL_YEAR_NOT_FOUND: "لا توجد سنة مالية تغطي هذا التاريخ.",
   NOT_FOUND: "المورد المطلوب غير موجود.",
 };
 

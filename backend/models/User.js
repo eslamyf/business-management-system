@@ -30,6 +30,24 @@ const userSchema = new mongoose.Schema(
       enum: ["admin", "manager", "staff"],
       default: "staff",
     },
+    roleId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Role",
+      default: null,
+    },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Company",
+      default: null,
+    },
+    branchIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Branch" }],
+      default: [],
+    },
+    customPermissions: {
+      type: [String],
+      default: [],
+    },
     isActive: {
       type: Boolean,
       default: true,

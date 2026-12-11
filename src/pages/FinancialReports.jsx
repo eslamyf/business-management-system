@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useState } from "react";
+import api from "../api/axios";
+import { useLanguage } from "../context/languageContext";
+import { useToast } from "../context/toastContext";
+import { getLocalizedError } from "../utils/errorMessages";
+import { formatLocalizedMoney } from "../utils/formatters";
+import ExportMenu from "../components/ExportMenu";
+
+export default function FinancialReports() {
+  const { language } = useLanguage();
+  const isArabic = language === "ar";
+  const toast = useToast();
+
+  const [activeTab, setActiveTab] = useState("statement");
+  const [loading, setLoading] = useState(true);
+  const [accounts, setAccounts] = useState([]);
+
+  // Account Statement (Section 5.7) filters
+  const [selectedAccountId, setSelectedAccountId] = useState("");
+  const [fromDate, setFromDate] = useState(`${new Date().getFullYear()}-01-01`);
+  const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
+  const [debitOnly, setDebitOnly] = useState(false);
+  const [creditOnly, setCreditOnly] = useState(false);
+  const [excludeOpening, setExcludeOpening] = useState(false);
+
+  const [statement, setStatement] = useState(null);
+  const [incomeStmt, setIncomeStmt] = useState(null);
+  const [balanceSheet, setBalanceSheet] = useState(null);
+  const [cashFlow, setCashFlow] = useState(null);
+  const [agingType, setAgingType] = useState("AR");
+  const [aging, setAging] = useState(null);
+
+  const loadStatements = useCallback(
+    async (accIdOverride = null) => {
+      try {
+        const params = new URLSearchParams();
+        if (fromDate) params.set("fromDate", fromDate);
+        if (toDate) params.set("toDate", toDate);
+
+        const reqs = [
+          api.get(`/reports/income-statement?${params.toString()}`),
+          api.get(`/reports/balance-sheet?asOfDate=${toDate}`),
+          api.get(`/reports/cash-flow?${params.toString()}`),
+          api.get(`/reports/aging?type=${agingType}&asOfDate=${toDate}`),
+        ];
+
+        const targetAcc = accIdOverride || selectedAccountId;
+        if (targetAcc) {
+          const stParams = new URLSearchParams(params);
+          stParams.set("accountId", targetAcc);
+          if (debitOnly) stParams.set("debitOnly", "true");
+          if (creditOnly) stParams.set("creditOnly", "true");
+          if (excludeOpening) stParams.set("excludeOpening", "true");
+          reqs.push(api.get(`/reports/account-statement?${stParams.toString()}`));
+        }
+
+        const results = await Promise.all(reqs);
+        setIncomeStmt(results[0].data);
+        setBalanceSheet(results[1].data);
+        setCashFlow(results[2].data);
+        setAging(results[3].data);
+        if (results[4]) setStatement(results[4].data);
+      } catch (err) {
+        toast.error(getLocalizedError(err, isArabic));
+      }
+    },
+    [agingType, creditOnly, debitOnly, excludeOpening, fromDate, isArabic, selectedAccountId, toDate, toast]
+  );
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/accounting/accounts?postable=true")
+      .then(async ({ data }) => {
+        if (!active) return;
+        setAccounts(data || []);
+        const firstAccId = data?.[0]?.id || "";
+        if (firstAccId) setSelectedAccountId(firstAccId);
+        await loadStatements(firstAccId);
+      })
+      .catch((err) => {
+        if (active) toast.error(getLocalizedError(err, isArabic));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isArabic, loadStatements, toast]);
+
+  const exportStatementRows = (statement?.rows || []).map((r) => ({
+    [isArabic ? "رقم القيد" : "Entry #"]: r.entryNumber,
+    [isArabic ? "التاريخ" : "Date"]: String(r.entryDate).slice(0, 10),
+    [isArabic ? "النوع" : "Type"]: r.entryType,
+    [isArabic ? "البيان" : "Description"]: r.description,
+    [isArabic ? "مدين" : "Debit"]: r.debit,
+    [isArabic ? "دائن" : "Credit"]: r.credit,
+    [isArabic ? "الرصيد التراكمي" : "Running Balance"]: r.runningBalance,
+  }));
+
+  if (loading) {
+    return (
+      <div className="fullpage-loader" role="status">
+        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <span>{isArabic ? "جاري تحميل التقارير المالية..." : "Loading Financial Reports..."}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-container">
+      <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <h1 className="page-title">{isArabic ? "التقارير المالية الرسمية (EAS)" : "EAS Financial Statements & Reports"}</h1>
+          <p className="page-subtitle">
+            {isArabic
+              ? "كشف حساب دفتر الأستاذ (برصيد أول المدة وتراكمي)، قائمة الدخل، المركز المالي، التدفقات النقدية، وأعمار الديون"
+              : "General Ledger Statement, Income Statement, Balance Sheet, Cash Flow, and AR/AP Aging"}
+          </p>
+        </div>
+
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+          <input type="date" className="form-input" style={{ width: "150px" }} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+          <input type="date" className="form-input" style={{ width: "150px" }} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <button type="button" className="primary-btn" onClick={() => loadStatements()}>
+            <i className="fa-solid fa-rotate" aria-hidden="true" /> {isArabic ? "تحديث" : "Refresh"}
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+        {[
+          { id: "statement", ar: "كشف حساب (دفتر الأستاذ)", en: "Account Statement (GL)", icon: "fa-book-open" },
+          { id: "pl", ar: "قائمة الدخل", en: "Income Statement", icon: "fa-chart-column" },
+          { id: "bs", ar: "المركز المالي", en: "Balance Sheet", icon: "fa-scale-balanced" },
+          { id: "cf", ar: "التدفقات النقدية", en: "Cash Flow", icon: "fa-money-bill-transfer" },
+          { id: "aging", ar: "أعمار الديون (AR/AP)", en: "Aging Report", icon: "fa-hourglass-half" },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={activeTab === t.id ? "primary-btn" : "pagination-btn"}
+            onClick={() => setActiveTab(t.id)}
+          >
+            <i className={`fa-solid ${t.icon}`} aria-hidden="true" /> {isArabic ? t.ar : t.en}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: ACCOUNT STATEMENT (Section 5.7) */}
+      {activeTab === "statement" && (
+        <div className="card" style={{ padding: "16px" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", marginBottom: "14px" }}>
+            <select
+              className="form-input"
+              style={{ maxWidth: "340px" }}
+              value={selectedAccountId}
+              onChange={(e) => {
+                setSelectedAccountId(e.target.value);
+                loadStatements(e.target.value);
+              }}
+            >
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.code} — {isArabic ? a.nameAr : a.nameEn || a.nameAr}</option>
+              ))}
+            </select>
+            <label style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+              <input type="checkbox" checked={debitOnly} onChange={(e) => setDebitOnly(e.target.checked)} />
+              <span>{isArabic ? "مدين فقط" : "Debit Only"}</span>
+            </label>
+            <label style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+              <input type="checkbox" checked={creditOnly} onChange={(e) => setCreditOnly(e.target.checked)} />
+              <span>{isArabic ? "دائن فقط" : "Credit Only"}</span>
+            </label>
+            <label style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+              <input type="checkbox" checked={excludeOpening} onChange={(e) => setExcludeOpening(e.target.checked)} />
+              <span>{isArabic ? "بدون رصيد أول المدة" : "Exclude Opening"}</span>
+            </label>
+            <ExportMenu
+              rows={exportStatementRows}
+              fileName={`Account-Statement-${statement?.account?.code || "GL"}`}
+              title={isArabic ? "كشف حساب دفتر الأستاذ" : "General Ledger Account Statement"}
+            />
+          </div>
+
+          {statement && (
+            <div className="table-responsive">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{isArabic ? "التاريخ" : "Date"}</th>
+                    <th>{isArabic ? "رقم القيد" : "Entry #"}</th>
+                    <th>{isArabic ? "نوع القيد" : "Type"}</th>
+                    <th>{isArabic ? "البيان" : "Description"}</th>
+                    <th>{isArabic ? "مدين" : "Debit"}</th>
+                    <th>{isArabic ? "دائن" : "Credit"}</th>
+                    <th>{isArabic ? "الرصيد التراكمي" : "Running Balance"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
+                    <td colSpan={6}>{isArabic ? "رصيد أول المدة" : "Opening Balance"}</td>
+                    <td>{formatLocalizedMoney(statement.openingBalance, isArabic, { minDecimals: 2 })}</td>
+                  </tr>
+                  {statement.rows.map((r, i) => (
+                    <tr key={`${r.journalId}-${i}`}>
+                      <td>{String(r.entryDate).slice(0, 10)}</td>
+                      <td style={{ fontWeight: 600 }}>{r.entryNumber}</td>
+                      <td>{r.entryType}</td>
+                      <td>{r.description || "—"}</td>
+                      <td>{formatLocalizedMoney(r.debit, isArabic, { minDecimals: 2 })}</td>
+                      <td>{formatLocalizedMoney(r.credit, isArabic, { minDecimals: 2 })}</td>
+                      <td style={{ fontWeight: 600 }}>{formatLocalizedMoney(r.runningBalance, isArabic, { minDecimals: 2 })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr style={{ background: "#eff6ff", fontWeight: 700 }}>
+                    <td colSpan={4}>{isArabic ? "إجمالي حركة الحساب والرصيد الختامي" : "Period Totals & Closing Balance"}</td>
+                    <td>{formatLocalizedMoney(statement.totalDebit, isArabic, { minDecimals: 2 })}</td>
+                    <td>{formatLocalizedMoney(statement.totalCredit, isArabic, { minDecimals: 2 })}</td>
+                    <td>{formatLocalizedMoney(statement.closingBalance, isArabic, { minDecimals: 2 })}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: INCOME STATEMENT */}
+      {activeTab === "pl" && incomeStmt && (
+        <div className="card" style={{ padding: "16px" }}>
+          <h2 style={{ marginTop: 0 }}>{isArabic ? "قائمة الدخل (وفق معايير المحاسبة المصرية)" : "Income Statement (EAS)"}</h2>
+          <table className="data-table">
+            <tbody>
+              <tr style={{ background: "#f8fafc", fontWeight: 700 }}><td colSpan={2}>{isArabic ? "الإيرادات" : "Revenues"}</td></tr>
+              {incomeStmt.revenues.map((r) => (
+                <tr key={r.code}><td>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}</td></tr>
+              ))}
+              <tr style={{ fontWeight: 700 }}><td>{isArabic ? "إجمالي الإيرادات" : "Total Revenue"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(incomeStmt.totals.totalRevenue, isArabic, { minDecimals: 2 })}</td></tr>
+
+              <tr style={{ background: "#f8fafc", fontWeight: 700 }}><td colSpan={2}>{isArabic ? "تكلفة البضاعة المباعة (COGS)" : "Cost of Goods Sold"}</td></tr>
+              {incomeStmt.cogs.map((r) => (
+                <tr key={r.code}><td>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}</td></tr>
+              ))}
+              <tr style={{ background: "#eff6ff", fontWeight: 700 }}><td>{isArabic ? "مجمل الربح (Gross Profit)" : "Gross Profit"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(incomeStmt.totals.grossProfit, isArabic, { minDecimals: 2 })}</td></tr>
+
+              <tr style={{ background: "#f8fafc", fontWeight: 700 }}><td colSpan={2}>{isArabic ? "المصروفات العمومية والتشغيلية" : "Operating Expenses"}</td></tr>
+              {incomeStmt.operatingExpenses.map((r) => (
+                <tr key={r.code}><td>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}</td></tr>
+              ))}
+              <tr style={{ background: "#dcfce7", fontWeight: 800, fontSize: "1.05rem" }}>
+                <td>{isArabic ? "صافي الربح / (الخسارة)" : "Net Income / (Loss)"}</td>
+                <td style={{ textAlign: "end" }}>{formatLocalizedMoney(incomeStmt.totals.netIncome, isArabic, { minDecimals: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 3: BALANCE SHEET */}
+      {activeTab === "bs" && balanceSheet && (
+        <div className="card" style={{ padding: "16px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <h2 style={{ margin: 0 }}>{isArabic ? `قائمة المركز المالي حتى ${balanceSheet.asOfDate}` : `Balance Sheet as of ${balanceSheet.asOfDate}`}</h2>
+            <span style={{ padding: "4px 12px", borderRadius: "999px", fontWeight: 700, background: balanceSheet.totals.isBalanced ? "#dcfce7" : "#fee2e2", color: balanceSheet.totals.isBalanced ? "#15803d" : "#b91c1c" }}>
+              {balanceSheet.totals.isBalanced ? "✅ الأصول = الالتزامات + حقوق الملكية" : "❌ غير متزن"}
+            </span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "16px" }}>
+            <table className="data-table">
+              <thead><tr><th>{isArabic ? "الأصول" : "Assets"}</th><th style={{ textAlign: "end" }}>{isArabic ? "الرصيد" : "Balance"}</th></tr></thead>
+              <tbody>
+                {[...balanceSheet.assets.current, ...balanceSheet.assets.nonCurrent].map((a) => (
+                  <tr key={a.code}><td>{a.code} — {isArabic ? a.nameAr : a.nameEn}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(a.amount, isArabic, { minDecimals: 2 })}</td></tr>
+                ))}
+                <tr style={{ fontWeight: 800, background: "#eff6ff" }}><td>{isArabic ? "إجمالي الأصول" : "Total Assets"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(balanceSheet.totals.totalAssets, isArabic, { minDecimals: 2 })}</td></tr>
+              </tbody>
+            </table>
+
+            <table className="data-table">
+              <thead><tr><th>{isArabic ? "الالتزامات وحقوق الملكية" : "Liabilities & Equity"}</th><th style={{ textAlign: "end" }}>{isArabic ? "الرصيد" : "Balance"}</th></tr></thead>
+              <tbody>
+                {[...balanceSheet.liabilities.current, ...balanceSheet.liabilities.nonCurrent, ...balanceSheet.equity].map((l) => (
+                  <tr key={l.code}><td>{l.code} — {isArabic ? l.nameAr : l.nameEn}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(l.amount, isArabic, { minDecimals: 2 })}</td></tr>
+                ))}
+                <tr style={{ fontWeight: 800, background: "#eff6ff" }}><td>{isArabic ? "إجمالي الالتزامات وحقوق الملكية" : "Total Liabilities & Equity"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(balanceSheet.totals.totalLiabilitiesAndEquity, isArabic, { minDecimals: 2 })}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: CASH FLOW */}
+      {activeTab === "cf" && cashFlow && (
+        <div className="card" style={{ padding: "16px", maxWidth: "640px" }}>
+          <h2 style={{ marginTop: 0 }}>{isArabic ? "قائمة التدفقات النقدية" : "Cash Flow Statement"}</h2>
+          <table className="data-table">
+            <tbody>
+              <tr><td>{isArabic ? "رصيد النقدية أول المدة" : "Opening Cash"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.openingCash, isArabic, { minDecimals: 2 })}</td></tr>
+              <tr><td>{isArabic ? "التدفقات النقدية من الأنشطة التشغيلية" : "Operating Cash Flow"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.operatingCashFlow, isArabic, { minDecimals: 2 })}</td></tr>
+              <tr><td>{isArabic ? "التدفقات النقدية من الأنشطة الاستثمارية" : "Investing Cash Flow"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.investingCashFlow, isArabic, { minDecimals: 2 })}</td></tr>
+              <tr><td>{isArabic ? "التدفقات النقدية من الأنشطة التمويلية" : "Financing Cash Flow"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.financingCashFlow, isArabic, { minDecimals: 2 })}</td></tr>
+              <tr style={{ fontWeight: 700, background: "#f8fafc" }}><td>{isArabic ? "صافي التغير في النقدية" : "Net Cash Change"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.netCashChange, isArabic, { minDecimals: 2 })}</td></tr>
+              <tr style={{ fontWeight: 800, background: "#dcfce7" }}><td>{isArabic ? "رصيد النقدية آخر المدة" : "Closing Cash"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.closingCash, isArabic, { minDecimals: 2 })}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 5: AGING REPORT */}
+      {activeTab === "aging" && aging && (
+        <div className="card" style={{ padding: "16px" }}>
+          <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+            <button type="button" className={agingType === "AR" ? "primary-btn" : "pagination-btn"} onClick={() => setAgingType("AR")}>
+              {isArabic ? "أعمار ذمم العملاء (AR)" : "Customer Aging (AR)"}
+            </button>
+            <button type="button" className={agingType === "AP" ? "primary-btn" : "pagination-btn"} onClick={() => setAgingType("AP")}>
+              {isArabic ? "أعمار ذمم الموردين (AP)" : "Supplier Aging (AP)"}
+            </button>
+          </div>
+          <div className="table-responsive">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{isArabic ? "الطرف" : "Party"}</th>
+                  <th>0–30 {isArabic ? "يوم" : "d"}</th>
+                  <th>31–60 {isArabic ? "يوم" : "d"}</th>
+                  <th>61–90 {isArabic ? "يوم" : "d"}</th>
+                  <th>+90 {isArabic ? "يوم" : "d"}</th>
+                  <th>{isArabic ? "الإجمالي" : "Total"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {aging.rows.length === 0 ? (
+                  <tr><td colSpan={6} style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>{isArabic ? "لا توجد أرصدة مستحقة" : "No open balances"}</td></tr>
+                ) : (
+                  aging.rows.map((r) => (
+                    <tr key={r.partyName}>
+                      <td style={{ fontWeight: 600 }}>{r.partyName}</td>
+                      <td>{formatLocalizedMoney(r.d0_30, isArabic, { minDecimals: 2 })}</td>
+                      <td>{formatLocalizedMoney(r.d31_60, isArabic, { minDecimals: 2 })}</td>
+                      <td>{formatLocalizedMoney(r.d61_90, isArabic, { minDecimals: 2 })}</td>
+                      <td>{formatLocalizedMoney(r.d90Plus, isArabic, { minDecimals: 2 })}</td>
+                      <td style={{ fontWeight: 700 }}>{formatLocalizedMoney(r.total, isArabic, { minDecimals: 2 })}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
