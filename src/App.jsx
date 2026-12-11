@@ -12,6 +12,7 @@ import { DataProvider } from "./DataContext.jsx";
 import { useData } from "./context/dataContext";
 import { useEscapeKey } from "./hooks/useEscapeKey";
 import "./App.css";
+import "./styles/enterprise.css";
 
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));

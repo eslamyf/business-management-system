@@ -59,7 +59,7 @@ export async function exportStockMovementsToExcel({
 
   XLSX.writeFile(
     workbook,
-    `NEXORA-Stock-Movements-${getTodayDate()}.xlsx`
+    `Mizan-Stock-Movements-${getTodayDate()}.xlsx`
   );
 }
 

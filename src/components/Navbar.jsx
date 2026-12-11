@@ -1,14 +1,87 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import API from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 
 const ROLE_LABELS = {
-  admin: { ar: "مدير النظام", en: "System Administrator" },
+  admin: { ar: "مدير النظام", en: "System Admin" },
   manager: { ar: "مدير", en: "Manager" },
-  staff: { ar: "موظف", en: "Staff Member" },
+  staff: { ar: "موظف", en: "Staff" },
+};
+
+const ROUTE_META = {
+  "/dashboard": {
+    ar: "لوحة التحكم",
+    en: "Dashboard",
+    groupAr: null,
+    groupEn: null,
+    icon: "fa-solid fa-table-cells-large",
+  },
+  "/customers": {
+    ar: "العملاء",
+    en: "Customers",
+    groupAr: "البيع والعملاء",
+    groupEn: "Sales & CRM",
+    icon: "fa-solid fa-users",
+  },
+  "/products": {
+    ar: "الأصناف والمنتجات",
+    en: "Products",
+    groupAr: "المخزن",
+    groupEn: "Inventory",
+    icon: "fa-solid fa-boxes-stacked",
+  },
+  "/sales": {
+    ar: "فواتير البيع",
+    en: "Sales Invoices",
+    groupAr: "المبيعات",
+    groupEn: "Sales",
+    icon: "fa-solid fa-receipt",
+  },
+  "/purchases": {
+    ar: "فواتير الشراء",
+    en: "Purchase Invoices",
+    groupAr: "المشتريات",
+    groupEn: "Purchases",
+    icon: "fa-solid fa-cart-flatbed",
+  },
+  "/returns": {
+    ar: "المرتجعات",
+    en: "Sales Returns",
+    groupAr: "المبيعات",
+    groupEn: "Sales",
+    icon: "fa-solid fa-rotate-left",
+  },
+  "/stock-movements": {
+    ar: "حركة المخزن",
+    en: "Stock Ledger",
+    groupAr: "المخزن",
+    groupEn: "Inventory",
+    icon: "fa-solid fa-right-left",
+  },
+  "/expenses": {
+    ar: "المصروفات وأذون الصرف",
+    en: "Expenses & Vouchers",
+    groupAr: "الخزنة والحسابات",
+    groupEn: "Finance",
+    icon: "fa-solid fa-money-check-dollar",
+  },
+  "/accounting": {
+    ar: "الخزنة والحسابات",
+    en: "Accounting",
+    groupAr: "الخزنة والحسابات",
+    groupEn: "Finance",
+    icon: "fa-solid fa-scale-balanced",
+  },
+  "/settings": {
+    ar: "إعدادات الشركة",
+    en: "System Settings",
+    groupAr: "إدارة النظام",
+    groupEn: "System",
+    icon: "fa-solid fa-gear",
+  },
 };
 
 function Navbar({ onToggleSidebar }) {
@@ -16,6 +89,7 @@ function Navbar({ onToggleSidebar }) {
   const { user, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const isArabic = language === "ar";
 
   const [query, setQuery] = useState("");
@@ -27,6 +101,20 @@ function Navbar({ onToggleSidebar }) {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const navRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  const currentMeta = ROUTE_META[location.pathname] || ROUTE_META["/dashboard"];
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -56,7 +144,7 @@ function Navbar({ onToggleSidebar }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [location.pathname]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -110,10 +198,32 @@ function Navbar({ onToggleSidebar }) {
           <i className="fa-solid fa-bars" aria-hidden="true" />
         </button>
 
+        <div className="erp-breadcrumb-block">
+          <div className="erp-page-title-row">
+            <i className={currentMeta.icon} aria-hidden="true" />
+            <h2>{isArabic ? currentMeta.ar : currentMeta.en}</h2>
+          </div>
+
+          <nav className="erp-breadcrumb-trail" aria-label="Breadcrumb">
+            <Link to="/dashboard">{isArabic ? "الرئيسية" : "Home"}</Link>
+            {currentMeta.groupAr && (
+              <>
+                <span>/</span>
+                <span>{isArabic ? currentMeta.groupAr : currentMeta.groupEn}</span>
+              </>
+            )}
+            <span>/</span>
+            <span>{isArabic ? currentMeta.ar : currentMeta.en}</span>
+          </nav>
+        </div>
+      </div>
+
+      <div className="nav-actions">
         <div className="nav-search-wrap">
           <div className="nav-search">
             <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
             <input
+              ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => {
@@ -126,7 +236,11 @@ function Navbar({ onToggleSidebar }) {
               }}
               onFocus={() => query.trim() && setSearchOpen(true)}
               aria-label={isArabic ? "بحث عام" : "Global search"}
-              placeholder={isArabic ? "ابحث في العملاء، المنتجات، الفواتير..." : "Search customers, products, invoices..."}
+              placeholder={
+                isArabic
+                  ? "دوّر بسرعة (عملاء، أصناف، فواتير)..."
+                  : "Quick search (customers, items, invoices)..."
+              }
             />
             {query && (
               <button
@@ -160,22 +274,30 @@ function Navbar({ onToggleSidebar }) {
                 ))
               ) : (
                 <div className="nav-dropdown-empty">
-                  {isArabic ? "لا توجد نتائج مطابقة" : "No matching results"}
+                  {isArabic ? "مفيش نتايج مطابقة" : "No matching results"}
                 </div>
               )}
             </div>
           )}
         </div>
-      </div>
 
-      <div className="nav-actions">
         <button
           type="button"
           className="language-toggle"
           onClick={toggleLanguage}
         >
           <i className="fa-solid fa-globe" aria-hidden="true" />
-          <span>{isArabic ? "English" : "العربية"}</span>
+          <span>{isArabic ? "EN" : "AR"}</span>
+        </button>
+
+        <button
+          type="button"
+          className="erp-icon-btn"
+          onClick={() => navigate("/settings")}
+          title={isArabic ? "الإعدادات" : "Settings"}
+          aria-label={isArabic ? "الإعدادات" : "Settings"}
+        >
+          <i className="fa-solid fa-gear" aria-hidden="true" />
         </button>
 
         <div className="nav-dropdown-anchor">
@@ -189,7 +311,11 @@ function Navbar({ onToggleSidebar }) {
             aria-label={isArabic ? "الإشعارات" : "Notifications"}
           >
             <i className="fa-regular fa-bell" aria-hidden="true" />
-            {notifications.length > 0 && <span className="notification-dot" />}
+            {notifications.length > 0 && (
+              <span className="erp-notif-badge">
+                {notifications.length > 99 ? "99+" : notifications.length}
+              </span>
+            )}
           </button>
 
           {notifOpen && (
@@ -212,7 +338,7 @@ function Navbar({ onToggleSidebar }) {
                 ))
               ) : (
                 <div className="nav-dropdown-empty">
-                  {isArabic ? "لا توجد تنبيهات حالياً" : "All caught up!"}
+                  {isArabic ? "مفيش تنبيهات دلوقتي" : "All caught up"}
                 </div>
               )}
             </div>
@@ -238,7 +364,7 @@ function Navbar({ onToggleSidebar }) {
             <i
               className="fa-solid fa-chevron-down"
               aria-hidden="true"
-              style={{ fontSize: "11px", color: "#64748b" }}
+              style={{ fontSize: "10px", color: "#788785" }}
             />
           </button>
 

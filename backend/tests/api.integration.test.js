@@ -4,9 +4,9 @@ const mongoose = require("mongoose");
 const { connectDB, disconnectDB } = require("../config/db");
 const createApp = require("../app");
 
-const TEST_DB_URI = "mongodb://127.0.0.1:27017/nexora_test";
+const TEST_DB_URI = "mongodb://127.0.0.1:27017/mizan_test";
 
-describe("NEXORA MERN API Integration (live MongoDB)", () => {
+describe("Mizan MERN API Integration (live MongoDB)", () => {
   let server;
   let baseUrl;
   let adminToken;
@@ -92,10 +92,10 @@ describe("NEXORA MERN API Integration (live MongoDB)", () => {
     const allowedSettings = await api("/api/settings", {
       method: "PUT",
       token: adminToken,
-      body: { companyName: "NEXORA Corp", lowStockThreshold: 8 },
+      body: { companyName: "Mizan Corp", lowStockThreshold: 8 },
     });
     assert.equal(allowedSettings.status, 200);
-    assert.equal(allowedSettings.data.settings.companyName, "NEXORA Corp");
+    assert.equal(allowedSettings.data.settings.companyName, "Mizan Corp");
   });
 
   it("runs complete business workflow: Customer -> Product -> Purchase -> Sale -> Return -> Expense -> Search & Notifications", async () => {

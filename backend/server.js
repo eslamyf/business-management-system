@@ -24,7 +24,7 @@ async function start() {
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
-    console.log(`NEXORA API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    console.log(`Mizan API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   });
 
   async function shutdown(signal) {
@@ -40,6 +40,6 @@ async function start() {
 }
 
 start().catch((error) => {
-  console.error("Failed to start NEXORA backend:", error);
+  console.error("Failed to start Mizan backend:", error);
   process.exit(1);
 });

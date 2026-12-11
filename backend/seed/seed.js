@@ -6,7 +6,7 @@ const { ensureErpFoundation } = require("./erpSeed");
 async function seed() {
   await connectDB();
 
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@nexora.com").toLowerCase();
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@mizan.com").toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || "Admin@123";
   const adminName = process.env.SEED_ADMIN_NAME || "Eng. Khaled Waleed";
 

@@ -1,16 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
+import PrintPreviewModal from "../components/PrintPreviewModal";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
 import { useEscapeKey } from "../hooks/useEscapeKey";
-import {
-  formatLocalizedMoney,
-  getCurrentMonth,
-  getTodayDate,
-} from "../utils/formatters";
+import { formatLocalizedMoney, getTodayDate } from "../utils/formatters";
 import "./Expenses.css";
 
 const PAGE_SIZE = 10;
@@ -45,46 +42,16 @@ export default function Expenses() {
   const { expenses, createExpense, updateExpense, deleteExpense } = useData();
 
   const [search, setSearch] = useState("");
+  const [methodFilter, setMethodFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
+
   const [showModal, setShowModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(createInitialForm);
-
-  const currentMonth = useMemo(() => getCurrentMonth(), []);
-
-  const { total, monthlyTotal } = useMemo(() => {
-    let allTotal = 0;
-    let monthSum = 0;
-
-    for (const item of expenses) {
-      const amount = Number(item.amount || 0);
-      allTotal += amount;
-      if (String(item.date || "").startsWith(currentMonth)) {
-        monthSum += amount;
-      }
-    }
-
-    return { total: allTotal, monthlyTotal: monthSum };
-  }, [expenses, currentMonth]);
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return expenses;
-
-    return expenses.filter((item) =>
-      `${item.title || ""} ${item.notes || ""} ${item.category || ""} ${item.id}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [expenses, search]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const paginated = useMemo(
-    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
-    [filtered, safePage]
-  );
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const money = useCallback((value) => formatLocalizedMoney(value, ar), [ar]);
 
@@ -95,6 +62,77 @@ export default function Expenses() {
     },
     [ar]
   );
+
+  const methodLabel = useCallback(
+    (method) => {
+      if (method === "Cash") return ar ? "كاش (نقدي)" : "Cash";
+      if (method === "Card") return ar ? "كارت / فيزا" : "Card";
+      return ar ? "تحويل بنكي" : "Bank Transfer";
+    },
+    [ar]
+  );
+
+  const breakdown = useMemo(() => {
+    const stats = {
+      cash: { count: 0, sum: 0 },
+      card: { count: 0, sum: 0 },
+      bank: { count: 0, sum: 0 },
+      total: { count: expenses.length, sum: 0 },
+    };
+
+    for (const item of expenses) {
+      const amount = Number(item.amount || 0);
+      stats.total.sum += amount;
+      if (item.paymentMethod === "Cash") {
+        stats.cash.count += 1;
+        stats.cash.sum += amount;
+      } else if (item.paymentMethod === "Card") {
+        stats.card.count += 1;
+        stats.card.sum += amount;
+      } else {
+        stats.bank.count += 1;
+        stats.bank.sum += amount;
+      }
+    }
+
+    return stats;
+  }, [expenses]);
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return expenses.filter((item) => {
+      const matchesMethod =
+        methodFilter === "ALL" || item.paymentMethod === methodFilter;
+
+      const d = item.date || "";
+      const matchesFrom = !dateFrom || d >= dateFrom;
+      const matchesTo = !dateTo || d <= dateTo;
+
+      const matchesSearch =
+        !query ||
+        `${item.title || ""} ${item.notes || ""} ${item.category || ""} ${item.id}`
+          .toLowerCase()
+          .includes(query);
+
+      return matchesMethod && matchesFrom && matchesTo && matchesSearch;
+    });
+  }, [expenses, search, methodFilter, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage]
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setMethodFilter("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  };
 
   const resetForm = useCallback(() => {
     setForm(createInitialForm());
@@ -121,13 +159,87 @@ export default function Expenses() {
     setShowModal(true);
   }
 
+  function openPreview(item) {
+    const docNum = String(item.id).slice(-8).toUpperCase();
+    const amount = Number(item.amount || 0);
+    const creditAccount =
+      item.paymentMethod === "Cash"
+        ? ar ? "الخزنة الرئيسية (كاش)" : "Main Cash Treasury"
+        : item.paymentMethod === "Card"
+          ? ar ? "حساب الماكينة / الكارت" : "POS / Card Settlement"
+          : ar ? "حساب البنك" : "Bank Account";
+
+    setPreviewDoc({
+      kind: "voucher",
+      titleAr: "إذن صرف",
+      titleEn: "Payment Voucher",
+      number: docNum,
+      date: item.date || getTodayDate(),
+      statusLabel: methodLabel(item.paymentMethod),
+      partyLabelAr: "البند / المستفيد",
+      partyLabelEn: "Expense / Payee",
+      partyName: item.title || "—",
+      partyMeta: `${ar ? "القسم:" : "Category:"} ${categoryLabel(item.category)}`,
+      columns: [
+        { key: "line", labelAr: "السطر", labelEn: "#" },
+        { key: "code", labelAr: "رقم الحساب", labelEn: "Account No." },
+        { key: "account", labelAr: "اسم الحساب", labelEn: "Account Name" },
+        { key: "desc", labelAr: "البيان", labelEn: "Description" },
+        { key: "debit", labelAr: "مدين", labelEn: "Debit" },
+        { key: "credit", labelAr: "دائن", labelEn: "Credit" },
+      ],
+      rows: [
+        {
+          line: 1,
+          code: "510101",
+          account: `${ar ? "مصروفات" : "Expense"} - ${categoryLabel(item.category)}`,
+          desc: item.notes || item.title,
+          debit: amount.toFixed(2),
+          credit: "0.00",
+        },
+        {
+          line: 2,
+          code: item.paymentMethod === "Cash" ? "110101" : "110201",
+          account: creditAccount,
+          desc: item.notes || item.title,
+          debit: "0.00",
+          credit: amount.toFixed(2),
+        },
+      ],
+      totalAmount: amount,
+      notes: item.notes || "",
+    });
+  }
+
+  async function handleExportList() {
+    try {
+      const XLSX = await import("xlsx");
+      const rows = filtered.map((item) => ({
+        [ar ? "رقم السند" : "Voucher No."]: String(item.id).slice(-8).toUpperCase(),
+        [ar ? "البيان" : "Title"]: item.title,
+        [ar ? "التصنيف" : "Category"]: categoryLabel(item.category),
+        [ar ? "التاريخ" : "Date"]: item.date,
+        [ar ? "طريقة الدفع" : "Payment Method"]: methodLabel(item.paymentMethod),
+        [ar ? "المبلغ" : "Amount"]: Number(item.amount || 0),
+        [ar ? "ملاحظات" : "Notes"]: item.notes || "",
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Vouchers");
+      XLSX.writeFile(wb, `Mizan-Vouchers-${getTodayDate()}.xlsx`);
+      showToast(ar ? "تم تصدير المصروفات بنجاح" : "Vouchers exported to Excel", "success");
+    } catch {
+      showToast(ar ? "مش قادرين نصدر الملف دلوقتي" : "Failed to export Excel", "error");
+    }
+  }
+
   async function handleDelete(item) {
     const confirmed = await confirm({
-      title: ar ? "حذف المصروف" : "Delete Expense",
+      title: ar ? "مسح المصروف" : "Delete Expense Voucher",
       message: ar
-        ? `هل أنت متأكد من حذف المصروف "${item.title}"؟`
+        ? `متأكد إنك عايز تمسح المصروف "${item.title}"؟`
         : `Are you sure you want to delete "${item.title}"?`,
-      confirmText: ar ? "حذف المصروف" : "Delete",
+      confirmText: ar ? "امسح" : "Delete",
       cancelText: ar ? "إلغاء" : "Cancel",
       tone: "danger",
     });
@@ -135,9 +247,9 @@ export default function Expenses() {
 
     try {
       await deleteExpense(item.id);
-      showToast(ar ? "تم حذف المصروف بنجاح" : "Expense deleted", "success");
+      showToast(ar ? "تم مسح المصروف بنجاح" : "Expense deleted", "success");
     } catch (err) {
-      showToast(getLocalizedError(err, ar, "تعذر حذف المصروف.", "Failed to delete expense."), "error");
+      showToast(getLocalizedError(err, ar, "معرفناش نمسح المصروف.", "Failed to delete expense."), "error");
     }
   }
 
@@ -146,7 +258,7 @@ export default function Expenses() {
 
     const amount = Number(form.amount);
     if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0 || !form.date) {
-      showToast(ar ? "أدخل بيانات المصروف بشكل صحيح." : "Please enter valid expense details.", "error");
+      showToast(ar ? "اتأكد من بيانات المصروف اللي دخلتها." : "Please enter valid expense details.", "error");
       return;
     }
 
@@ -163,7 +275,7 @@ export default function Expenses() {
 
       if (editingExpense) {
         await updateExpense(editingExpense.id, payload);
-        showToast(ar ? "تم تحديث المصروف بنجاح" : "Expense updated", "success");
+        showToast(ar ? "تم تعديل المصروف بنجاح" : "Expense updated", "success");
       } else {
         await createExpense(payload);
         showToast(ar ? "تم تسجيل المصروف بنجاح" : "Expense recorded", "success");
@@ -171,7 +283,7 @@ export default function Expenses() {
 
       closeModal();
     } catch (err) {
-      showToast(getLocalizedError(err, ar, "تعذر حفظ المصروف.", "Failed to save expense."), "error");
+      showToast(getLocalizedError(err, ar, "معرفناش نحفظ المصروف.", "Failed to save expense."), "error");
     } finally {
       setSubmitting(false);
     }
@@ -179,77 +291,153 @@ export default function Expenses() {
 
   return (
     <div className="expenses-page">
-      <header className="expenses-header">
+      <header className="erp-module-header">
         <div>
           <span className="dashboard-eyebrow">
-            {ar ? "الإدارة المالية" : "FINANCIAL MANAGEMENT"}
+            {ar ? "الخزنة والمصروفات" : "TREASURY & VOUCHERS"}
           </span>
-          <h1>{ar ? "المصروفات" : "Expenses"}</h1>
+          <h1>{ar ? "المصروفات وأذون الصرف" : "Expense Vouchers"}</h1>
           <p>
             {ar
-              ? "سجّل مصروفات النشاط وتابع إجمالي الإنفاق."
-              : "Record business expenses and track your spending."}
+              ? "سجّل مصروفات الشغل الكاش والبنكي واطبع إذن الصرف في أي وقت."
+              : "Record cash & bank payment vouchers and print official accounting slips."}
           </p>
         </div>
 
         <button
           type="button"
-          className="primary-btn expenses-add-btn"
+          className="erp-btn-primary"
           onClick={() => {
             resetForm();
             setShowModal(true);
           }}
         >
           <i className="fa-solid fa-plus" aria-hidden="true" />
-          {ar ? "إضافة مصروف" : "Add Expense"}
+          <span>{ar ? "إضافة مصروف / إذن صرف" : "New Voucher"}</span>
         </button>
       </header>
 
-      <section className="expenses-stats">
-        <article className="stat-card expenses-stat">
-          <div className="expenses-stat-icon purple"><i className="fa-solid fa-wallet" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "إجمالي المصروفات" : "Total Expenses"}</span>
-            <h2>{money(total)}</h2>
-            <small>
-              {ar
-                ? `${expenses.length} مصروف مسجل`
-                : `${expenses.length} recorded expenses`}
-            </small>
-          </div>
-        </article>
+      {/* 4-Column Payment Breakdown Strip */}
+      <section className="erp-summary-strip">
+        <div className="erp-summary-box">
+          <span className="erp-summary-title">{ar ? "كاش (نقدي)" : "Cash"}</span>
+          <strong className="erp-summary-count">{breakdown.cash.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.cash.sum)}</strong>
+        </div>
 
-        <article className="stat-card expenses-stat">
-          <div className="expenses-stat-icon blue"><i className="fa-solid fa-calendar-days" aria-hidden="true" /></div>
-          <div>
-            <span>{ar ? "مصروفات الشهر الحالي" : "This Month"}</span>
-            <h2>{money(monthlyTotal)}</h2>
-            <small>{ar ? "إجمالي إنفاق الشهر" : "Current month's spending"}</small>
-          </div>
-        </article>
+        <div className="erp-summary-box amber">
+          <span className="erp-summary-title">{ar ? "كارت / فيزا" : "Card / POS"}</span>
+          <strong className="erp-summary-count">{breakdown.card.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.card.sum)}</strong>
+        </div>
+
+        <div className="erp-summary-box slate">
+          <span className="erp-summary-title">{ar ? "تحويل بنكي" : "Bank Transfer"}</span>
+          <strong className="erp-summary-count">{breakdown.bank.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.bank.sum)}</strong>
+        </div>
+
+        <div className="erp-summary-box red">
+          <span className="erp-summary-title">{ar ? "إجمالي المصروفات" : "Total Vouchers"}</span>
+          <strong className="erp-summary-count">{breakdown.total.count}</strong>
+          <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
+          <strong className="erp-summary-value">{money(breakdown.total.sum)}</strong>
+        </div>
       </section>
 
-      <section className="panel expenses-panel">
-        <div className="expenses-table-head">
-          <div>
-            <h3>{ar ? "سجل المصروفات" : "Expense Register"}</h3>
-            <p>
-              {ar
-                ? `لديك ${expenses.length} مصروف مسجل`
-                : `${expenses.length} expenses recorded`}
-            </p>
+      {/* Enterprise Filter Bar */}
+      <section className="erp-filter-card">
+        <div className="erp-filter-field">
+          <label htmlFor="exp-search">{ar ? "بحث" : "Search"}</label>
+          <input
+            id="exp-search"
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder={ar ? "دوّر برقم الإذن، البيان، أو القسم..." : "Voucher #, title, category..."}
+          />
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="exp-method">{ar ? "طريقة الدفع" : "Payment Method"}</label>
+          <select
+            id="exp-method"
+            value={methodFilter}
+            onChange={(e) => {
+              setMethodFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="ALL">{ar ? "الكل" : "All Methods"}</option>
+            <option value="Cash">{ar ? "كاش (نقدي)" : "Cash"}</option>
+            <option value="Card">{ar ? "كارت / فيزا" : "Card"}</option>
+            <option value="Bank Transfer">{ar ? "تحويل بنكي" : "Bank Transfer"}</option>
+          </select>
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="exp-from">{ar ? "من تاريخ" : "From Date"}</label>
+          <input
+            id="exp-from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <div className="erp-filter-field">
+          <label htmlFor="exp-to">{ar ? "إلى تاريخ" : "To Date"}</label>
+          <input
+            id="exp-to"
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <button type="button" className="erp-btn-secondary" onClick={resetFilters}>
+          <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+          <span>{ar ? "إعادة ضبط" : "Reset"}</span>
+        </button>
+      </section>
+
+      {/* Data Table Card */}
+      <section className="erp-table-card">
+        <div className="erp-table-toolbar">
+          <div className="erp-toolbar-group">
+            <button type="button" className="erp-btn-export" onClick={handleExportList}>
+              <i className="fa-solid fa-file-excel" aria-hidden="true" />
+              <span>{ar ? "تصدير" : "Export"}</span>
+            </button>
+            <span className="erp-count-chip">
+              {filtered.length} {ar ? "سجل" : "Records"}
+            </span>
           </div>
 
-          <div className="expenses-search">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
-            <input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
+          <div className="erp-toolbar-group">
+            <button
+              type="button"
+              className="erp-btn-primary"
+              onClick={() => {
+                resetForm();
+                setShowModal(true);
               }}
-              placeholder={ar ? "ابحث عن مصروف..." : "Search expenses..."}
-            />
+            >
+              <i className="fa-solid fa-plus" aria-hidden="true" />
+              <span>{ar ? "إضافة" : "Add"}</span>
+            </button>
           </div>
         </div>
 
@@ -257,10 +445,11 @@ export default function Expenses() {
           <table className="transactions-table expenses-table">
             <thead>
               <tr>
-                <th>{ar ? "اسم المصروف" : "Expense"}</th>
+                <th>{ar ? "رقم الإذن" : "Voucher #"}</th>
+                <th>{ar ? "البيان" : "Description"}</th>
                 <th>{ar ? "التصنيف" : "Category"}</th>
                 <th>{ar ? "التاريخ" : "Date"}</th>
-                <th>{ar ? "طريقة الدفع" : "Payment Method"}</th>
+                <th>{ar ? "طريقة الدفع" : "Method"}</th>
                 <th>{ar ? "المبلغ" : "Amount"}</th>
                 <th>{ar ? "الإجراءات" : "Actions"}</th>
               </tr>
@@ -271,6 +460,9 @@ export default function Expenses() {
                 paginated.map((item) => (
                   <tr key={item.id}>
                     <td>
+                      <strong>#{String(item.id).slice(-6).toUpperCase()}</strong>
+                    </td>
+                    <td>
                       <strong>{item.title}</strong>
                       {item.notes && (
                         <small className="expenses-notes">{item.notes}</small>
@@ -279,23 +471,32 @@ export default function Expenses() {
                     <td>{categoryLabel(item.category)}</td>
                     <td>{item.date}</td>
                     <td>
-                      {item.paymentMethod === "Cash"
-                        ? ar ? "نقدي" : "Cash"
-                        : item.paymentMethod === "Card"
-                          ? ar ? "بطاقة" : "Card"
-                          : ar ? "تحويل بنكي" : "Bank Transfer"}
+                      <span className="status-badge status-paid">
+                        {methodLabel(item.paymentMethod)}
+                      </span>
                     </td>
                     <td className="expenses-amount">{money(item.amount)}</td>
                     <td>
                       <div className="table-actions-row">
                         <button
                           type="button"
+                          className="table-action-btn print"
+                          onClick={() => openPreview(item)}
+                          title={ar ? "معاينة وطباعة" : "Preview & Print"}
+                        >
+                          <i className="fa-solid fa-print" aria-hidden="true" />
+                          <span>{ar ? "طباعة" : "Print"}</span>
+                        </button>
+
+                        <button
+                          type="button"
                           className="table-action-btn"
                           onClick={() => openEditModal(item)}
                         >
                           <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
-                          {ar ? "تعديل" : "Edit"}
+                          <span>{ar ? "تعديل" : "Edit"}</span>
                         </button>
+
                         {canDelete && (
                           <button
                             type="button"
@@ -312,20 +513,14 @@ export default function Expenses() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="6" className="expenses-empty">
+                  <td colSpan="7" className="expenses-empty">
                     <strong>
-                      {ar
-                        ? search
-                          ? "لا توجد نتائج مطابقة"
-                          : "لا توجد مصروفات حتى الآن"
-                        : search
-                          ? "No matching expenses"
-                          : "No expenses yet"}
+                      {ar ? "مفيش مصروفات مطابقة للبحث" : "No matching records found"}
                     </strong>
                     <small>
                       {ar
-                        ? "اضغط على إضافة مصروف لتسجيل أول مصروف."
-                        : "Select Add Expense to record your first expense."}
+                        ? "دوس على إضافة عشان تسجل مصروف جديد."
+                        : "Click Add to record a new payment voucher."}
                     </small>
                   </td>
                 </tr>
@@ -334,11 +529,11 @@ export default function Expenses() {
           </table>
         </div>
 
-        <div className="expenses-footer table-footer-split">
+        <div className="expenses-footer table-footer-split" style={{ padding: "12px 16px" }}>
           <span>
             {ar
-              ? `عرض ${paginated.length} من ${filtered.length} مصروف`
-              : `Showing ${paginated.length} of ${filtered.length} expenses`}
+              ? `ظاهر ${paginated.length} من إجمالي ${filtered.length} مصروف`
+              : `Showing ${paginated.length} of ${filtered.length} records`}
           </span>
           <Pagination
             currentPage={safePage}
@@ -357,8 +552,8 @@ export default function Expenses() {
           aria-modal="true"
           aria-label={
             editingExpense
-              ? ar ? "تعديل المصروف" : "Edit Expense"
-              : ar ? "إضافة مصروف جديد" : "Add New Expense"
+              ? ar ? "تعديل سند الصرف" : "Edit Voucher"
+              : ar ? "إضافة سند صرف جديد" : "New Expense Voucher"
           }
         >
           <div className="expenses-modal" onClick={(event) => event.stopPropagation()}>
@@ -366,13 +561,13 @@ export default function Expenses() {
               <div>
                 <h2>
                   {editingExpense
-                    ? ar ? "تعديل المصروف" : "Edit Expense"
-                    : ar ? "إضافة مصروف جديد" : "Add New Expense"}
+                    ? ar ? "تعديل المصروف" : "Edit Voucher"
+                    : ar ? "إضافة مصروف / إذن صرف" : "New Expense Voucher"}
                 </h2>
                 <p>
                   {ar
-                    ? "أدخل بيانات المصروف ثم اضغط حفظ."
-                    : "Enter expense details and save."}
+                    ? "اكتب بيانات المصروف وبعدين دوس حفظ."
+                    : "Enter voucher details and save."}
                 </p>
               </div>
 
@@ -388,7 +583,7 @@ export default function Expenses() {
 
             <form onSubmit={handleSubmit}>
               <label>
-                {ar ? "اسم المصروف" : "Expense Name"}
+                {ar ? "البيان / اسم المصروف" : "Description / Expense Name"}
                 <input
                   autoFocus
                   required
@@ -397,7 +592,7 @@ export default function Expenses() {
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, title: e.target.value }))
                   }
-                  placeholder={ar ? "مثال: إيجار المحل" : "e.g. Shop rent"}
+                  placeholder={ar ? "مثال: سداد كهرباء الفرع" : "e.g. Branch electricity"}
                 />
               </label>
 
@@ -456,8 +651,8 @@ export default function Expenses() {
                       }))
                     }
                   >
-                    <option value="Cash">{ar ? "نقدي" : "Cash"}</option>
-                    <option value="Card">{ar ? "بطاقة" : "Card"}</option>
+                    <option value="Cash">{ar ? "كاش (نقدي)" : "Cash"}</option>
+                    <option value="Card">{ar ? "كارت / فيزا" : "Card"}</option>
                     <option value="Bank Transfer">
                       {ar ? "تحويل بنكي" : "Bank Transfer"}
                     </option>
@@ -491,13 +686,15 @@ export default function Expenses() {
                     ? ar ? "جاري الحفظ..." : "Saving..."
                     : editingExpense
                       ? ar ? "حفظ التعديلات" : "Save Changes"
-                      : ar ? "حفظ المصروف" : "Save Expense"}
+                      : ar ? "حفظ السند" : "Save Voucher"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <PrintPreviewModal documentData={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 }
