@@ -113,19 +113,49 @@ export default function Treasury() {
     });
   }, [vouchers, typeFilter, methodFilter, search]);
 
-  const exportVoucherRows = useMemo(
-    () =>
-      filteredVouchers.map((v) => ({
-        [isArabic ? "رقم السند" : "Voucher #"]: v.voucherNumber,
-        [isArabic ? "النوع" : "Type"]: v.voucherType,
-        [isArabic ? "التاريخ" : "Date"]: String(v.voucherDate).slice(0, 10),
-        [isArabic ? "طريقة الدفع" : "Method"]: v.paymentMethod,
-        [isArabic ? "المستفيد" : "Beneficiary"]: v.beneficiaryName || v.description || "—",
-        [isArabic ? "المبلغ" : "Amount"]: v.totalAmountBase,
-        [isArabic ? "الحالة" : "Status"]: v.status,
-      })),
-    [filteredVouchers, isArabic]
-  );
+  const exportActiveRows = useMemo(() => {
+    if (activeTab === "checks") {
+      return checks.map((chk) => ({
+        [isArabic ? "رقم الشيك" : "Check #"]: chk.checkNumber,
+        [isArabic ? "الاتجاه" : "Direction"]: chk.direction,
+        [isArabic ? "البنك" : "Bank"]: chk.bankName || "—",
+        [isArabic ? "الطرف" : "Party"]: chk.partyName || chk.drawerName || chk.beneficiaryName || "—",
+        [isArabic ? "تاريخ الاستحقاق" : "Due Date"]: String(chk.dueDate || "").slice(0, 10),
+        [isArabic ? "المبلغ" : "Amount"]: chk.amountBase,
+        [isArabic ? "الحالة" : "Status"]: chk.status,
+      }));
+    }
+    if (activeTab === "accounts") {
+      return treasuryAccounts.map((acc) => ({
+        [isArabic ? "الكود" : "Code"]: acc.code,
+        [isArabic ? "الاسم" : "Name"]: isArabic ? acc.nameAr : acc.nameEn || acc.nameAr,
+        [isArabic ? "النوع" : "Type"]: acc.type,
+        [isArabic ? "البنك" : "Bank"]: acc.bankName || "—",
+        IBAN: acc.iban || "—",
+        SWIFT: acc.swiftCode || "—",
+        [isArabic ? "العملة" : "Currency"]: acc.currency,
+      }));
+    }
+    if (activeTab === "reconciliation") {
+      return reconciliations.map((r) => ({
+        [isArabic ? "التاريخ" : "Date"]: String(r.statementDate || "").slice(0, 10),
+        [isArabic ? "الحساب" : "Account"]: r.treasuryAccountId?.nameAr || "—",
+        [isArabic ? "رصيد الكشف" : "Statement Balance"]: r.statementBalance,
+        [isArabic ? "رصيد الدفاتر" : "Book Balance"]: r.bookBalance,
+        [isArabic ? "الفرق" : "Difference"]: r.difference,
+        [isArabic ? "الحالة" : "Status"]: r.status,
+      }));
+    }
+    return filteredVouchers.map((v) => ({
+      [isArabic ? "رقم السند" : "Voucher #"]: v.voucherNumber,
+      [isArabic ? "النوع" : "Type"]: v.voucherType,
+      [isArabic ? "التاريخ" : "Date"]: String(v.voucherDate).slice(0, 10),
+      [isArabic ? "طريقة الدفع" : "Method"]: v.paymentMethod,
+      [isArabic ? "المستفيد" : "Beneficiary"]: v.beneficiaryName || v.description || "—",
+      [isArabic ? "المبلغ" : "Amount"]: v.totalAmountBase,
+      [isArabic ? "الحالة" : "Status"]: v.status,
+    }));
+  }, [activeTab, checks, treasuryAccounts, reconciliations, filteredVouchers, isArabic]);
 
   const reloadAll = useCallback(async () => {
     try {
@@ -180,8 +210,21 @@ export default function Treasury() {
 
   const handleSaveVoucher = async (e, printAfter = false) => {
     e.preventDefault();
-    if (voucherTotal <= 0) {
-      toast.error(isArabic ? "أدخل مبلغًا أكبر من صفر" : "Enter an amount greater than zero");
+    const validLines = voucherForm.lines.filter((l) => l.accountId && Number(l.amount) > 0);
+    if (!voucherForm.treasuryAccountId) {
+      toast.error(isArabic ? "اختر الصندوق أو البنك أولًا" : "Please select a safe or bank account");
+      return;
+    }
+    if (!String(voucherForm.description || "").trim()) {
+      toast.error(isArabic ? "أدخل البيان العام للسند" : "Please enter a voucher description");
+      return;
+    }
+    if (voucherForm.paymentMethod === "CHECK" && !String(voucherForm.checkNumber || "").trim()) {
+      toast.error(isArabic ? "أدخل رقم الشيك أولًا" : "Check number is required");
+      return;
+    }
+    if (validLines.length === 0 || voucherTotal <= 0) {
+      toast.error(isArabic ? "اختر الحساب المقابل وأدخل مبلغًا أكبر من صفر" : "Select an account and enter an amount greater than zero");
       return;
     }
     setSubmitting(true);
@@ -189,14 +232,12 @@ export default function Treasury() {
       const { data: created } = await api.post("/treasury/vouchers", {
         ...voucherForm,
         postImmediately: true,
-        lines: voucherForm.lines
-          .filter((l) => l.accountId && Number(l.amount) > 0)
-          .map((l) => ({
-            accountId: l.accountId,
-            description: l.description,
-            invoiceRef: l.invoiceRef,
-            amount: Number(l.amount),
-          })),
+        lines: validLines.map((l) => ({
+          accountId: l.accountId,
+          description: l.description,
+          invoiceRef: l.invoiceRef,
+          amount: Number(l.amount),
+        })),
       });
       toast.success(isArabic ? "تم حفظ وترحيل السند وتوليد القيد بنجاح" : "Voucher posted with journal entry");
       setShowVoucherModal(false);
@@ -303,9 +344,17 @@ export default function Treasury() {
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <ExportMenu
-            rows={exportVoucherRows}
-            fileName="NEXORA-Vouchers"
-            title={isArabic ? "كشف السندات المالية" : "Vouchers Report"}
+            rows={exportActiveRows}
+            fileName={`NEXORA-Treasury-${activeTab}`}
+            title={
+              activeTab === "checks"
+                ? isArabic ? "كشف الشيكات والأوراق التجارية" : "Checks Report"
+                : activeTab === "accounts"
+                  ? isArabic ? "قائمة الخزائن والبنوك" : "Treasury Accounts"
+                  : activeTab === "reconciliation"
+                    ? isArabic ? "تقرير التسوية البنكية" : "Bank Reconciliations"
+                    : isArabic ? "كشف السندات المالية" : "Vouchers Report"
+            }
           />
           <button
             type="button"

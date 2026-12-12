@@ -59,9 +59,14 @@ export function ToastProvider({ children }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [dialog, closeDialog]);
 
+  const success = useCallback((message) => showToast(message, "success"), [showToast]);
+  const error = useCallback((message) => showToast(message, "error"), [showToast]);
+  const info = useCallback((message) => showToast(message, "info"), [showToast]);
+  const warning = useCallback((message) => showToast(message, "info"), [showToast]);
+
   const value = useMemo(
-    () => ({ showToast, dismissToast, confirm }),
-    [showToast, dismissToast, confirm]
+    () => ({ showToast, success, error, info, warning, dismissToast, confirm }),
+    [showToast, success, error, info, warning, dismissToast, confirm]
   );
 
   return (

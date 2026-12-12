@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../context/languageContext";
+import { useToast } from "../context/toastContext";
 import {
   exportRowsToCsv,
   exportRowsToExcel,
@@ -12,6 +13,7 @@ import {
  */
 export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", title = "NEXORA Report" }) {
   const { language } = useLanguage();
+  const { info } = useToast();
   const isArabic = language === "ar";
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
@@ -34,24 +36,32 @@ export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", titl
     };
   }, [open]);
 
-  const disabled = !Array.isArray(rows) || rows.length === 0;
+  const hasRows = Array.isArray(rows) && rows.length > 0;
+
+  const handleToggle = () => {
+    if (!hasRows) {
+      info(isArabic ? "لا توجد بيانات للتصدير في هذا التبويب حاليًا." : "No data to export in this tab yet.");
+      return;
+    }
+    setOpen((p) => !p);
+  };
 
   return (
     <div className="export-menu-wrapper" ref={wrapperRef}>
       <button
         type="button"
         className="export-menu-trigger"
-        disabled={disabled}
-        onClick={() => setOpen((p) => !p)}
+        onClick={handleToggle}
         aria-expanded={open}
         aria-haspopup="menu"
+        title={isArabic ? "تصدير البيانات (Excel / CSV / JSON / PDF)" : "Export data (Excel / CSV / JSON / PDF)"}
       >
         <i className="fa-solid fa-download" aria-hidden="true" />
         <span>{isArabic ? "تصدير" : "Export"}</span>
         <i className={`fa-solid fa-chevron-${open ? "up" : "down"}`} style={{ fontSize: "0.7rem" }} aria-hidden="true" />
       </button>
 
-      {open && !disabled && (
+      {open && hasRows && (
         <div className="export-menu-dropdown" role="menu">
           <button
             type="button"
