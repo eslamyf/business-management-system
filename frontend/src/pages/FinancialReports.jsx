@@ -88,7 +88,7 @@ export default function FinancialReports() {
       active = false;
     };
     // Load this page once; refreshes are handled explicitly by the user.
-    // eslint-disable-next-line react-hooks/exhaustive-hooks-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const exportStatementRows = (statement?.rows || []).map((r) => ({

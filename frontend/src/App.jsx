@@ -7,16 +7,19 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import { LanguageProvider } from "./LanguageContext";
 import { useLanguage } from "./context/languageContext";
 import { AuthProvider } from "./AuthContext";
+import { useAuth } from "./context/authContext";
 import { ToastProvider } from "./ToastContext";
 import { DataProvider } from "./DataContext.jsx";
 import { useData } from "./context/dataContext";
 import { useEscapeKey } from "./hooks/useEscapeKey";
+import { getDefaultRouteForUser } from "./utils/permissions";
 import "./App.css";
 import "./styles/enterprise.css";
 
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const CustomerPortal = lazy(() => import("./pages/CustomerPortal"));
 const Customers = lazy(() => import("./pages/Customers"));
 const Products = lazy(() => import("./pages/Products"));
 const Sales = lazy(() => import("./pages/Sales"));
@@ -50,9 +53,11 @@ function PageLoadingFallback({ isArabic }) {
 function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { language } = useLanguage();
+  const { user } = useAuth();
   const { loading, error, refreshData } = useData();
   const location = useLocation();
   const isArabic = language === "ar";
+  const defaultHome = getDefaultRouteForUser(user);
 
   const handleCloseSidebar = useCallback(() => setSidebarOpen(false), []);
   const handleToggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), []);
@@ -96,6 +101,7 @@ function DashboardLayout() {
             <ErrorBoundary key={location.pathname}>
               <Suspense fallback={<PageLoadingFallback isArabic={isArabic} />}>
                 <Routes>
+                  <Route path="/customer-portal" element={<CustomerPortal />} />
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/customers" element={<Customers />} />
                   <Route path="/products" element={<Products />} />
@@ -117,8 +123,8 @@ function DashboardLayout() {
                   <Route path="/settings" element={<Settings />} />
                   <Route path="/master-data" element={<MasterData />} />
                   <Route path="/pos-workspace" element={<PosWorkspace />} />
-                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/" element={<Navigate to={defaultHome} replace />} />
+                  <Route path="*" element={<Navigate to={defaultHome} replace />} />
                 </Routes>
               </Suspense>
             </ErrorBoundary>

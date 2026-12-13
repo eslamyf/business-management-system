@@ -10,7 +10,11 @@ async function getAll(req, res, next) {
       filter.category = req.query.category;
     }
 
-    const products = await Product.find(filter).sort({ createdAt: -1 });
+    const query = Product.find(filter).sort({ createdAt: -1 });
+    if (req.user?.role === "customer" || req.user?.role === "cashier") {
+      query.select("-purchasePrice -averageCost");
+    }
+    const products = await query;
     return res.json(products);
   } catch (error) {
     return next(error);
@@ -20,7 +24,11 @@ async function getAll(req, res, next) {
 async function getById(req, res, next) {
   try {
     assertObjectId(req.params.id, "product ID");
-    const product = await Product.findById(req.params.id);
+    const query = Product.findById(req.params.id);
+    if (req.user?.role === "customer" || req.user?.role === "cashier") {
+      query.select("-purchasePrice -averageCost");
+    }
+    const product = await query;
     if (!product) {
       throw new AppError("Product not found", 404, "PRODUCT_NOT_FOUND");
     }
@@ -91,7 +99,11 @@ async function create(req, res, next) {
 async function update(req, res, next) {
   try {
     assertObjectId(req.params.id, "product ID");
-    const product = await Product.findById(req.params.id);
+    const query = Product.findById(req.params.id);
+    if (req.user?.role === "customer" || req.user?.role === "cashier") {
+      query.select("-purchasePrice -averageCost");
+    }
+    const product = await query;
 
     if (!product) {
       throw new AppError("Product not found", 404, "PRODUCT_NOT_FOUND");

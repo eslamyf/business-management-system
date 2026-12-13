@@ -4,6 +4,7 @@ import { useData } from "../context/dataContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
+import { hasUserPermission, ROLE_LABELS } from "../utils/permissions";
 
 export default function Settings() {
   const { user, updateProfile } = useAuth();
@@ -11,10 +12,13 @@ export default function Settings() {
   const { language } = useLanguage();
   const { showToast } = useToast();
   const ar = language === "ar";
-  const canEditCompany = user?.role === "admin" || user?.role === "manager";
+  const canEditCompany = hasUserPermission(user, "settings.company.manage");
+  const roleLabel = ROLE_LABELS[user?.role]?.[ar ? "ar" : "en"] || user?.role || "";
 
   const [profileForm, setProfileForm] = useState({
     name: user?.name || "",
+    phone: user?.phone || "",
+    address: user?.address || "",
     currentPassword: "",
     newPassword: "",
   });
@@ -35,7 +39,11 @@ export default function Settings() {
     e.preventDefault();
     setSavingProfile(true);
     try {
-      const payload = { name: profileForm.name.trim() };
+      const payload = {
+        name: profileForm.name.trim(),
+        phone: profileForm.phone.trim(),
+        address: profileForm.address.trim(),
+      };
       if (profileForm.newPassword) {
         payload.currentPassword = profileForm.currentPassword;
         payload.newPassword = profileForm.newPassword;
@@ -75,26 +83,36 @@ export default function Settings() {
       <div className="page-heading">
         <div>
           <span className="dashboard-eyebrow">
-            {ar ? "تفضيلات النظام" : "SYSTEM PREFERENCES"}
+            {canEditCompany
+              ? ar ? "تفضيلات النظام" : "SYSTEM PREFERENCES"
+              : ar ? "إعدادات الحساب الشخصي" : "PERSONAL ACCOUNT"}
           </span>
-          <h1>{ar ? "الإعدادات" : "Settings"}</h1>
+          <h1>
+            {canEditCompany
+              ? ar ? "الإعدادات" : "Settings"
+              : ar ? "ملفي الشخصي والأمان" : "My Profile & Security"}
+          </h1>
           <p>
-            {ar
-              ? "إدارة حسابك الشخصي وإعدادات النشاط التجاري."
-              : "Manage your personal account and business configuration."}
+            {canEditCompany
+              ? ar
+                ? "إدارة حسابك الشخصي وإعدادات النشاط التجاري."
+                : "Manage your personal account and business configuration."
+              : ar
+                ? "تحديث بياناتك الشخصية وتأمين كلمة المرور الخاصة بحسابك."
+                : "Update your personal details and change your account password."}
           </p>
         </div>
       </div>
 
-      <div className="settings-grid">
+      <div className={canEditCompany ? "settings-grid" : ""} style={canEditCompany ? undefined : { maxWidth: "680px" }}>
         <section className="panel">
           <div className="panel-heading">
             <div>
               <h3>{ar ? "الملف الشخصي والأمان" : "Profile & Security"}</h3>
               <p>
                 {ar
-                  ? `الدور الوظيفي: ${user?.role || "staff"} · ${user?.email || ""}`
-                  : `Role: ${user?.role || "staff"} · ${user?.email || ""}`}
+                  ? `الصلاحية الحالية: ${roleLabel} · ${user?.email || ""}`
+                  : `Assigned Role: ${roleLabel} · ${user?.email || ""}`}
               </p>
             </div>
           </div>
@@ -107,6 +125,25 @@ export default function Settings() {
                 onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))}
                 required
               />
+            </div>
+
+            <div className="product-form-row">
+              <div className="customer-form-group">
+                <label>{ar ? "رقم الهاتف" : "Phone Number"}</label>
+                <input
+                  value={profileForm.phone}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="010xxxxxxxx"
+                />
+              </div>
+
+              <div className="customer-form-group">
+                <label>{ar ? "العنوان" : "Address"}</label>
+                <input
+                  value={profileForm.address}
+                  onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))}
+                />
+              </div>
             </div>
 
             <div className="customer-form-group">
@@ -143,83 +180,74 @@ export default function Settings() {
           </form>
         </section>
 
-        <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h3>{ar ? "إعدادات النشاط التجاري" : "Business Settings"}</h3>
-              <p>
-                {canEditCompany
-                  ? ar
+        {canEditCompany && (
+          <section className="panel">
+            <div className="panel-heading">
+              <div>
+                <h3>{ar ? "إعدادات النشاط التجاري" : "Business Settings"}</h3>
+                <p>
+                  {ar
                     ? "تعديل بيانات الشركة وحد التنبيه للمخزون المنخفض."
-                    : "Configure company info and low-stock alert threshold."
-                  : ar
-                    ? "تعديل إعدادات الشركة متاح للمديرين فقط."
-                    : "Only admins and managers can edit company settings."}
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleCompanySubmit} className="settings-form">
-            <div className="customer-form-group">
-              <label>{ar ? "اسم النشاط (عربي)" : "Company Name (Arabic)"}</label>
-              <input
-                value={companyForm.companyName}
-                onChange={(e) => setCompanyForm((p) => ({ ...p, companyName: e.target.value }))}
-                disabled={!canEditCompany}
-                required
-              />
-            </div>
-
-            <div className="customer-form-group">
-              <label>{ar ? "اسم النشاط (إنجليزي)" : "Company Name (English)"}</label>
-              <input
-                value={companyForm.companyNameEn}
-                onChange={(e) => setCompanyForm((p) => ({ ...p, companyNameEn: e.target.value }))}
-                disabled={!canEditCompany}
-                required
-              />
-            </div>
-
-            <div className="customer-form-group">
-              <label>{ar ? "الشعار النصي" : "Slogan"}</label>
-              <input
-                value={companyForm.slogan}
-                onChange={(e) => setCompanyForm((p) => ({ ...p, slogan: e.target.value }))}
-                disabled={!canEditCompany}
-              />
-            </div>
-
-            <div className="product-form-row">
-              <div className="customer-form-group">
-                <label>{ar ? "العملة" : "Currency"}</label>
-                <select
-                  value={companyForm.currency}
-                  onChange={(e) => setCompanyForm((p) => ({ ...p, currency: e.target.value }))}
-                  disabled={!canEditCompany}
-                >
-                  <option value="EGP">EGP</option>
-                  <option value="USD">USD</option>
-                  <option value="SAR">SAR</option>
-                  <option value="EUR">EUR</option>
-                </select>
+                    : "Configure company info and low-stock alert threshold."}
+                </p>
               </div>
+            </div>
 
+            <form onSubmit={handleCompanySubmit} className="settings-form">
               <div className="customer-form-group">
-                <label>{ar ? "حد المخزون المنخفض" : "Low Stock Threshold"}</label>
+                <label>{ar ? "اسم النشاط (عربي)" : "Company Name (Arabic)"}</label>
                 <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={companyForm.lowStockThreshold}
-                  onChange={(e) =>
-                    setCompanyForm((p) => ({ ...p, lowStockThreshold: e.target.value }))
-                  }
-                  disabled={!canEditCompany}
+                  value={companyForm.companyName}
+                  onChange={(e) => setCompanyForm((p) => ({ ...p, companyName: e.target.value }))}
+                  required
                 />
               </div>
-            </div>
 
-            {canEditCompany && (
+              <div className="customer-form-group">
+                <label>{ar ? "اسم النشاط (إنجليزي)" : "Company Name (English)"}</label>
+                <input
+                  value={companyForm.companyNameEn}
+                  onChange={(e) => setCompanyForm((p) => ({ ...p, companyNameEn: e.target.value }))}
+                  required
+                />
+              </div>
+
+              <div className="customer-form-group">
+                <label>{ar ? "الشعار النصي" : "Slogan"}</label>
+                <input
+                  value={companyForm.slogan}
+                  onChange={(e) => setCompanyForm((p) => ({ ...p, slogan: e.target.value }))}
+                />
+              </div>
+
+              <div className="product-form-row">
+                <div className="customer-form-group">
+                  <label>{ar ? "العملة" : "Currency"}</label>
+                  <select
+                    value={companyForm.currency}
+                    onChange={(e) => setCompanyForm((p) => ({ ...p, currency: e.target.value }))}
+                  >
+                    <option value="EGP">EGP</option>
+                    <option value="USD">USD</option>
+                    <option value="SAR">SAR</option>
+                    <option value="EUR">EUR</option>
+                  </select>
+                </div>
+
+                <div className="customer-form-group">
+                  <label>{ar ? "حد المخزون المنخفض" : "Low Stock Threshold"}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={companyForm.lowStockThreshold}
+                    onChange={(e) =>
+                      setCompanyForm((p) => ({ ...p, lowStockThreshold: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+
               <button type="submit" className="primary-btn" disabled={savingCompany}>
                 <i className="fa-solid fa-check" aria-hidden="true" />
                 <span>
@@ -228,9 +256,9 @@ export default function Settings() {
                     : ar ? "حفظ الإعدادات" : "Save Settings"}
                 </span>
               </button>
-            )}
-          </form>
-        </section>
+            </form>
+          </section>
+        )}
       </div>
     </div>
   );

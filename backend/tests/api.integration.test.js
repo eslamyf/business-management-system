@@ -13,7 +13,8 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
   let server;
   let baseUrl;
   let adminToken;
-  let staffToken;
+  let customerToken;
+  let cashierToken;
 
   before(async () => {
     process.env.NODE_ENV = "test";
@@ -66,21 +67,26 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
     assert.equal(res.status, 401);
   });
 
-  it("keeps public registrations as staff and enforces RBAC", async () => {
-    const regStaff = await api("/api/auth/register", {
+  it("registers public signups as isolated customer accounts and enforces RBAC", async () => {
+    const regCustomer = await api("/api/auth/register", {
       method: "POST",
       body: {
-        name: "Staff User",
-        email: "staff@test.com",
+        name: "Portal Client",
+        email: "client@test.com",
         password: "Password123",
+        phone: "01099887766",
+        address: "Nasr City, Cairo",
         role: "admin",
         customPermissions: ["*"],
       },
     });
-    assert.equal(regStaff.status, 201);
-    assert.equal(regStaff.data.user.role, "staff");
-    assert.deepEqual(regStaff.data.user.customPermissions, []);
-    staffToken = regStaff.data.token;
+    assert.equal(regCustomer.status, 201);
+    assert.equal(regCustomer.data.user.role, "customer");
+    assert.ok(regCustomer.data.user.customerId, "Customer record should be auto-linked");
+    assert.deepEqual(regCustomer.data.user.customPermissions, []);
+    assert.ok(regCustomer.data.user.permissions.includes("portal.view"));
+    assert.ok(!regCustomer.data.user.permissions.includes("*"));
+    customerToken = regCustomer.data.token;
 
     const originalMailUser = process.env.GMAIL_USER;
     const originalMailPassword = process.env.GMAIL_APP_PASSWORD;
@@ -89,24 +95,17 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
     try {
       const recovery = await api("/api/auth/forgot-password", {
         method: "POST",
-        body: { email: "staff@test.com" },
+        body: { email: "client@test.com" },
       });
       assert.equal(recovery.status, 503);
       assert.equal(recovery.data.code, "EMAIL_NOT_CONFIGURED");
-      assert.equal(await PasswordReset.countDocuments({ email: "staff@test.com" }), 0);
+      assert.equal(await PasswordReset.countDocuments({ email: "client@test.com" }), 0);
     } finally {
       if (originalMailUser === undefined) delete process.env.GMAIL_USER;
       else process.env.GMAIL_USER = originalMailUser;
       if (originalMailPassword === undefined) delete process.env.GMAIL_APP_PASSWORD;
       else process.env.GMAIL_APP_PASSWORD = originalMailPassword;
     }
-
-    const secondRegistration = await api("/api/auth/register", {
-      method: "POST",
-      body: { name: "Second User", email: "second@test.com", password: "Password123" },
-    });
-    assert.equal(secondRegistration.status, 201);
-    assert.equal(secondRegistration.data.user.role, "staff");
 
     const admin = await User.create({
       name: "Admin User",
@@ -116,13 +115,35 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
     });
     adminToken = signToken(admin);
 
-    // Staff cannot update company settings (403)
+    const cashier = await User.create({
+      name: "Cashier User",
+      email: "cashier@test.com",
+      password: "Password123",
+      role: "cashier",
+    });
+    cashierToken = signToken(cashier);
+
+    // Customer cannot access internal staff/admin endpoints (403)
     const forbiddenSettings = await api("/api/settings", {
       method: "PUT",
-      token: staffToken,
+      token: customerToken,
       body: { companyName: "Unauthorized" },
     });
     assert.equal(forbiddenSettings.status, 403);
+
+    const forbiddenCustomersList = await api("/api/customers", { token: customerToken });
+    assert.equal(forbiddenCustomersList.status, 403);
+
+    const forbiddenPurchases = await api("/api/purchases", { token: customerToken });
+    assert.equal(forbiddenPurchases.status, 403);
+
+    const forbiddenUsersAdmin = await api("/api/org/users", { token: customerToken });
+    assert.equal(forbiddenUsersAdmin.status, 403);
+
+    // Cashier cannot view purchases, expenses, or user admin (403)
+    assert.equal((await api("/api/purchases", { token: cashierToken })).status, 403);
+    assert.equal((await api("/api/expenses", { token: cashierToken })).status, 403);
+    assert.equal((await api("/api/org/users", { token: cashierToken })).status, 403);
 
     // Admin can update settings (200)
     const allowedSettings = await api("/api/settings", {
@@ -209,15 +230,69 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
     assert.equal(notifRes.status, 200);
     assert.ok(notifRes.data.count >= 1);
 
-    // 10. Verify Bootstrap returns all collections
+    // 10. Verify Admin Bootstrap returns all collections (including auto-created Portal Client + Ahmed Hassan = 2 customers)
     const bootRes = await api("/api/bootstrap", { token: adminToken });
     assert.equal(bootRes.status, 200);
-    assert.equal(bootRes.data.customers.length, 1);
+    assert.equal(bootRes.data.customers.length, 2);
     assert.equal(bootRes.data.products.length, 1);
     assert.equal(bootRes.data.sales.length, 1);
     assert.equal(bootRes.data.purchases.length, 1);
     assert.equal(bootRes.data.returns.length, 1);
     assert.equal(bootRes.data.expenses.length, 1);
     assert.ok(bootRes.data.stockMovements.length >= 4);
+
+    // 11. Verify Customer Portal strict data isolation, ordering, statement & return ownership
+    const custBootBefore = await api("/api/bootstrap", { token: customerToken });
+    assert.equal(custBootBefore.status, 200);
+    assert.equal(custBootBefore.data.customers.length, 1);
+    assert.equal(custBootBefore.data.sales.length, 0); // Must NOT see Ahmed Hassan's sale!
+    assert.equal(custBootBefore.data.purchases.length, 0);
+    assert.equal(custBootBefore.data.expenses.length, 0);
+
+    // Customer cannot return Ahmed Hassan's invoice (403)
+    const crossCustomerReturn = await api("/api/customer-portal/returns", {
+      method: "POST",
+      token: customerToken,
+      body: { saleId, quantity: 1, reason: "Attempt unauthorized return" },
+    });
+    assert.equal(crossCustomerReturn.status, 403);
+
+    // Customer places an order through Customer Portal
+    const portalOrder = await api("/api/customer-portal/orders", {
+      method: "POST",
+      token: customerToken,
+      body: {
+        items: [{ productId, quantity: 2 }],
+        deliveryAddress: "Nasr City, Cairo",
+        notes: "Deliver morning",
+      },
+    });
+    assert.equal(portalOrder.status, 201);
+    const myOrderId = portalOrder.data.orders[0].id;
+
+    // Customer returns 1 unit of their own order
+    const myReturn = await api("/api/customer-portal/returns", {
+      method: "POST",
+      token: customerToken,
+      body: { saleId: myOrderId, quantity: 1, reason: "Changed quantity" },
+    });
+    assert.equal(myReturn.status, 201);
+
+    // Verify Customer Portal overview summary & statement
+    const overview = await api("/api/customer-portal/overview", { token: customerToken });
+    assert.equal(overview.status, 200);
+    assert.equal(overview.data.invoices.length, 1);
+    assert.equal(overview.data.returns.length, 1);
+    assert.equal(overview.data.summary.totalInvoiced, 50000);
+    assert.equal(overview.data.summary.totalReturns, 25000);
+    assert.equal(overview.data.summary.pendingBalance, 25000);
+    assert.equal(overview.data.products[0].purchasePrice, undefined); // Cost price hidden!
+
+    // Verify Cashier bootstrap hides purchases & expenses
+    const cashierBoot = await api("/api/bootstrap", { token: cashierToken });
+    assert.equal(cashierBoot.status, 200);
+    assert.equal(cashierBoot.data.purchases.length, 0);
+    assert.equal(cashierBoot.data.expenses.length, 0);
+    assert.ok(cashierBoot.data.sales.length >= 2);
   });
 });

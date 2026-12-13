@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
+import { canAccessRoute, hasUserPermission, ROLE_LABELS } from "../utils/permissions";
 import {
   formatDisplayDate,
   formatLocalizedMoney,
@@ -37,9 +39,20 @@ function toIsoDate(dateObj) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const { language } = useLanguage();
   const navigate = useNavigate();
   const ar = language === "ar";
+
+  const canViewSales = hasUserPermission(user, "sales.view", "pos.use");
+  const canViewCustomers = hasUserPermission(user, "customers.view", "sales.view");
+  const canViewProducts = hasUserPermission(user, "inventory.view");
+  const canViewPurchases = hasUserPermission(user, "purchases.view");
+  const canViewReturns = hasUserPermission(user, "returns.view", "sales.view");
+  const canViewExpenses = hasUserPermission(user, "expenses.view", "treasury.vouchers.view");
+  const canViewAccounting = hasUserPermission(user, "accounting.reports.view", "treasury.vouchers.view");
+  const canViewMovements = hasUserPermission(user, "inventory.manage", "accounting.reports.view");
+  const canUsePos = hasUserPermission(user, "pos.use", "pos.reports.view");
 
   const {
     customers = [],
@@ -192,14 +205,24 @@ export default function Dashboard() {
 
   const netResult = analytics.totalSales - analytics.totalPurchases - totalExpenses;
 
-  const kpiTiles = useMemo(
-    () => [
+  const kpiTiles = useMemo(() => {
+    const allTiles = [
+      {
+        id: "pos",
+        label: ar ? "نقاط البيع والورديات" : "POS & Shifts",
+        value: ar ? "فتح نقطة البيع" : "Open POS",
+        icon: "fa-solid fa-cash-register",
+        route: "/pos-workspace",
+        allowed: canUsePos && user?.role !== "admin",
+        featured: user?.role === "cashier",
+      },
       {
         id: "customers",
         label: ar ? "العملاء" : "Customers",
         value: customers.length.toLocaleString(),
         icon: "fa-solid fa-users",
         route: "/customers",
+        allowed: canViewCustomers,
       },
       {
         id: "products",
@@ -207,6 +230,7 @@ export default function Dashboard() {
         value: products.length.toLocaleString(),
         icon: "fa-solid fa-boxes-stacked",
         route: "/products",
+        allowed: canViewProducts,
       },
       {
         id: "sales",
@@ -214,7 +238,8 @@ export default function Dashboard() {
         value: sales.length.toLocaleString(),
         icon: "fa-solid fa-receipt",
         route: "/sales",
-        featured: true,
+        featured: user?.role !== "cashier",
+        allowed: canViewSales,
       },
       {
         id: "purchases",
@@ -222,6 +247,7 @@ export default function Dashboard() {
         value: purchases.length.toLocaleString(),
         icon: "fa-solid fa-cart-flatbed",
         route: "/purchases",
+        allowed: canViewPurchases,
       },
       {
         id: "returns",
@@ -229,6 +255,7 @@ export default function Dashboard() {
         value: returns.length.toLocaleString(),
         icon: "fa-solid fa-rotate-left",
         route: "/returns",
+        allowed: canViewReturns,
       },
       {
         id: "expenses",
@@ -236,6 +263,7 @@ export default function Dashboard() {
         value: expenses.length.toLocaleString(),
         icon: "fa-solid fa-money-check-dollar",
         route: "/expenses",
+        allowed: canViewExpenses,
       },
       {
         id: "movements",
@@ -243,6 +271,7 @@ export default function Dashboard() {
         value: stockMovements.length.toLocaleString(),
         icon: "fa-solid fa-right-left",
         route: "/stock-movements",
+        allowed: canViewMovements,
       },
       {
         id: "paid-sales",
@@ -250,13 +279,15 @@ export default function Dashboard() {
         value: analytics.paidSalesCount.toLocaleString(),
         icon: "fa-solid fa-circle-check",
         route: "/sales",
+        allowed: canViewSales,
       },
       {
         id: "pending-invoices",
         label: ar ? "فواتير آجلة (مستحقة)" : "Pending Invoices",
         value: analytics.pendingCount.toLocaleString(),
         icon: "fa-solid fa-clock",
-        route: "/accounting",
+        route: canAccessRoute(user, "/accounting") ? "/accounting" : "/sales",
+        allowed: canViewSales || canViewAccounting,
       },
       {
         id: "low-stock",
@@ -264,6 +295,7 @@ export default function Dashboard() {
         value: lowStockCount.toLocaleString(),
         icon: "fa-solid fa-triangle-exclamation",
         route: "/products",
+        allowed: canViewProducts,
       },
       {
         id: "total-units",
@@ -271,6 +303,7 @@ export default function Dashboard() {
         value: totalStock.toLocaleString(),
         icon: "fa-solid fa-cubes",
         route: "/products",
+        allowed: canViewProducts,
       },
       {
         id: "net-result",
@@ -278,25 +311,36 @@ export default function Dashboard() {
         value: money(netResult),
         icon: "fa-solid fa-scale-balanced",
         route: "/accounting",
+        allowed: canViewAccounting && canViewPurchases && canViewExpenses,
       },
-    ],
-    [
-      ar,
-      customers.length,
-      products.length,
-      sales.length,
-      purchases.length,
-      returns.length,
-      expenses.length,
-      stockMovements.length,
-      analytics.paidSalesCount,
-      analytics.pendingCount,
-      lowStockCount,
-      totalStock,
-      netResult,
-      money,
-    ]
-  );
+    ];
+    return allTiles.filter((t) => t.allowed && canAccessRoute(user, t.route));
+  }, [
+    ar,
+    user,
+    canUsePos,
+    canViewCustomers,
+    canViewProducts,
+    canViewSales,
+    canViewPurchases,
+    canViewReturns,
+    canViewExpenses,
+    canViewMovements,
+    canViewAccounting,
+    customers.length,
+    products.length,
+    sales.length,
+    purchases.length,
+    returns.length,
+    expenses.length,
+    stockMovements.length,
+    analytics.paidSalesCount,
+    analytics.pendingCount,
+    lowStockCount,
+    totalStock,
+    netResult,
+    money,
+  ]);
 
   const visibleKpis = showAllKpis ? kpiTiles : kpiTiles.slice(0, 6);
 
@@ -323,44 +367,59 @@ export default function Dashboard() {
   }, [analytics.monthlySales, analytics.monthlyPurchases, monthlyMode, ar]);
 
   const recentTransactions = useMemo(() => {
-    const saleRows = sales.map((item) => ({
-      id: item.id,
-      name: item.customer || (ar ? "عميل" : "Customer"),
-      description: item.productName || item.description || "",
-      date: item.date,
-      amount: Number(item.amount || 0),
-      type: "sale",
-    }));
+    const saleRows = canViewSales
+      ? sales.map((item) => ({
+          id: item.id,
+          name: item.customer || (ar ? "عميل" : "Customer"),
+          description: item.productName || item.description || "",
+          date: item.date,
+          amount: Number(item.amount || 0),
+          type: "sale",
+        }))
+      : [];
 
-    const purchaseRows = purchases.map((item) => ({
-      id: item.id,
-      name: item.supplier || (ar ? "مورد" : "Supplier"),
-      description: item.productName || item.description || "",
-      date: item.date,
-      amount: Number(item.amount || 0),
-      type: "purchase",
-    }));
+    const purchaseRows = canViewPurchases
+      ? purchases.map((item) => ({
+          id: item.id,
+          name: item.supplier || (ar ? "مورد" : "Supplier"),
+          description: item.productName || item.description || "",
+          date: item.date,
+          amount: Number(item.amount || 0),
+          type: "purchase",
+        }))
+      : [];
 
-    const expenseRows = expenses.map((item) => ({
-      id: item.id,
-      name: item.title || (ar ? "مصروف" : "Expense"),
-      description: item.notes || item.category || "",
-      date: item.date,
-      amount: Number(item.amount || 0),
-      type: "expense",
-    }));
+    const expenseRows = canViewExpenses
+      ? expenses.map((item) => ({
+          id: item.id,
+          name: item.title || (ar ? "مصروف" : "Expense"),
+          description: item.notes || item.category || "",
+          date: item.date,
+          amount: Number(item.amount || 0),
+          type: "expense",
+        }))
+      : [];
 
     return [...saleRows, ...purchaseRows, ...expenseRows]
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
       .slice(0, 6);
-  }, [sales, purchases, expenses, ar]);
+  }, [sales, purchases, expenses, ar, canViewSales, canViewPurchases, canViewExpenses]);
+
+  if (user?.role === "customer") {
+    return <Navigate to="/customer-portal" replace />;
+  }
+
+  const roleBadgeLabel = ROLE_LABELS[user?.role]?.[ar ? "ar" : "en"] || "";
+  const canViewNetProfit = canViewAccounting && canViewPurchases && canViewExpenses;
 
   return (
     <div className="dashboard-page">
       <div className="erp-dashboard-header">
         <div>
           <span className="dashboard-eyebrow">
-            {ar ? "ملخص الشغل والحسابات" : "EXECUTIVE BUSINESS OVERVIEW"}
+            {ar
+              ? `لوحة العمل · ${roleBadgeLabel}`
+              : `WORKSPACE OVERVIEW · ${roleBadgeLabel.toUpperCase()}`}
           </span>
           <h1>
             {settings?.companyName && ar
@@ -373,8 +432,8 @@ export default function Dashboard() {
           </h1>
           <p>
             {ar
-              ? "متابعة لحظية للمبيعات والمشتريات والمخزن والمصروفات."
-              : "Live operational summary across sales, purchases, inventory, and vouchers."}
+              ? "يظهر لك هنا الملخص والمؤشرات المسموحة لصلاحيات حسابك فقط."
+              : "Showing operational KPIs and activities scoped to your assigned permissions."}
           </p>
         </div>
 
@@ -405,23 +464,25 @@ export default function Dashboard() {
           ))}
         </div>
 
-        <div className="erp-expand-toggle-wrap">
-          <button
-            type="button"
-            className="erp-expand-toggle"
-            onClick={() => setShowAllKpis((prev) => !prev)}
-          >
-            <i
-              className={`fa-solid ${showAllKpis ? "fa-chevron-up" : "fa-chevron-down"}`}
-              aria-hidden="true"
-            />
-            <span>
-              {showAllKpis
-                ? ar ? "عرض أقل" : "Show Less"
-                : ar ? "عرض تفاصيل أكتر" : "Show More"}
-            </span>
-          </button>
-        </div>
+        {kpiTiles.length > 6 && (
+          <div className="erp-expand-toggle-wrap">
+            <button
+              type="button"
+              className="erp-expand-toggle"
+              onClick={() => setShowAllKpis((prev) => !prev)}
+            >
+              <i
+                className={`fa-solid ${showAllKpis ? "fa-chevron-up" : "fa-chevron-down"}`}
+                aria-hidden="true"
+              />
+              <span>
+                {showAllKpis
+                  ? ar ? "عرض أقل" : "Show Less"
+                  : ar ? "عرض تفاصيل أكتر" : "Show More"}
+              </span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Dual Interactive Charts (Weekly + Monthly) */}
@@ -429,7 +490,11 @@ export default function Dashboard() {
         <div className="erp-chart-card">
           <div className="erp-chart-header">
             <div className="erp-chart-title">
-              <h3>{ar ? "نمو المبيعات والمشتريات" : "Revenue Growth"}</h3>
+              <h3>
+                {canViewPurchases
+                  ? ar ? "نمو المبيعات والمشتريات" : "Revenue Growth"
+                  : ar ? "حركة المبيعات الأسبوعية" : "Weekly Sales"}
+              </h3>
               <p>
                 {ar
                   ? "ملخص شغل آخر 7 أيام"
@@ -438,22 +503,26 @@ export default function Dashboard() {
             </div>
 
             <div className="erp-chart-tabs">
-              <button
-                type="button"
-                className={`erp-chart-tab ${weeklyMode === "sales" ? "active" : ""}`}
-                onClick={() => setWeeklyMode("sales")}
-              >
-                <i className="fa-solid fa-truck-fast" aria-hidden="true" />
-                <span>{ar ? "المبيعات" : "Sales"}</span>
-              </button>
-              <button
-                type="button"
-                className={`erp-chart-tab ${weeklyMode === "purchases" ? "active" : ""}`}
-                onClick={() => setWeeklyMode("purchases")}
-              >
-                <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
-                <span>{ar ? "المشتريات" : "Purchases"}</span>
-              </button>
+              {canViewSales && (
+                <button
+                  type="button"
+                  className={`erp-chart-tab ${weeklyMode === "sales" ? "active" : ""}`}
+                  onClick={() => setWeeklyMode("sales")}
+                >
+                  <i className="fa-solid fa-truck-fast" aria-hidden="true" />
+                  <span>{ar ? "المبيعات" : "Sales"}</span>
+                </button>
+              )}
+              {canViewPurchases && (
+                <button
+                  type="button"
+                  className={`erp-chart-tab ${weeklyMode === "purchases" ? "active" : ""}`}
+                  onClick={() => setWeeklyMode("purchases")}
+                >
+                  <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
+                  <span>{ar ? "المشتريات" : "Purchases"}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -495,7 +564,11 @@ export default function Dashboard() {
         <div className="erp-chart-card">
           <div className="erp-chart-header">
             <div className="erp-chart-title">
-              <h3>{ar ? "تقرير البيع والشراء الشهري" : "Sales & Purchases Report"}</h3>
+              <h3>
+                {canViewPurchases
+                  ? ar ? "تقرير البيع والشراء الشهري" : "Sales & Purchases Report"
+                  : ar ? "تقرير المبيعات الشهري" : "Monthly Sales Report"}
+              </h3>
               <p>
                 {ar
                   ? `ملخص حركة الشهور (${currentYear})`
@@ -504,22 +577,26 @@ export default function Dashboard() {
             </div>
 
             <div className="erp-chart-tabs">
-              <button
-                type="button"
-                className={`erp-chart-tab ${monthlyMode === "sales" ? "active" : ""}`}
-                onClick={() => setMonthlyMode("sales")}
-              >
-                <i className="fa-solid fa-truck-fast" aria-hidden="true" />
-                <span>{ar ? "المبيعات" : "Sales"}</span>
-              </button>
-              <button
-                type="button"
-                className={`erp-chart-tab ${monthlyMode === "purchases" ? "active" : ""}`}
-                onClick={() => setMonthlyMode("purchases")}
-              >
-                <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
-                <span>{ar ? "المشتريات" : "Purchases"}</span>
-              </button>
+              {canViewSales && (
+                <button
+                  type="button"
+                  className={`erp-chart-tab ${monthlyMode === "sales" ? "active" : ""}`}
+                  onClick={() => setMonthlyMode("sales")}
+                >
+                  <i className="fa-solid fa-truck-fast" aria-hidden="true" />
+                  <span>{ar ? "المبيعات" : "Sales"}</span>
+                </button>
+              )}
+              {canViewPurchases && (
+                <button
+                  type="button"
+                  className={`erp-chart-tab ${monthlyMode === "purchases" ? "active" : ""}`}
+                  onClick={() => setMonthlyMode("purchases")}
+                >
+                  <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
+                  <span>{ar ? "المشتريات" : "Purchases"}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -559,62 +636,70 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Financial Totals Strip */}
+      {/* Financial Totals Strip (Permission-Filtered) */}
       <section className="erp-fin-strip">
-        <div className="erp-fin-card">
-          <div>
-            <span>{ar ? "إجمالي المبيعات" : "Total Sales"}</span>
-            <strong>{money(analytics.totalSales)}</strong>
+        {canViewSales && (
+          <div className="erp-fin-card">
+            <div>
+              <span>{ar ? "إجمالي المبيعات" : "Total Sales"}</span>
+              <strong>{money(analytics.totalSales)}</strong>
+            </div>
+            <div className="erp-fin-badge">
+              <i className="fa-solid fa-arrow-trend-up" aria-hidden="true" />
+            </div>
           </div>
-          <div className="erp-fin-badge">
-            <i className="fa-solid fa-arrow-trend-up" aria-hidden="true" />
-          </div>
-        </div>
+        )}
 
-        <div className="erp-fin-card">
-          <div>
-            <span>{ar ? "إجمالي المشتريات" : "Total Purchases"}</span>
-            <strong>{money(analytics.totalPurchases)}</strong>
+        {canViewPurchases && (
+          <div className="erp-fin-card">
+            <div>
+              <span>{ar ? "إجمالي المشتريات" : "Total Purchases"}</span>
+              <strong>{money(analytics.totalPurchases)}</strong>
+            </div>
+            <div className="erp-fin-badge amber">
+              <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
+            </div>
           </div>
-          <div className="erp-fin-badge amber">
-            <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
-          </div>
-        </div>
+        )}
 
-        <div className="erp-fin-card">
-          <div>
-            <span>{ar ? "متوسط قيمة الفاتورة" : "Average Invoice Value"}</span>
-            <strong>{money(analytics.avgSaleValue)}</strong>
+        {canViewSales && (
+          <div className="erp-fin-card">
+            <div>
+              <span>{ar ? "متوسط قيمة الفاتورة" : "Average Invoice Value"}</span>
+              <strong>{money(analytics.avgSaleValue)}</strong>
+            </div>
+            <div className="erp-fin-badge">
+              <i className="fa-solid fa-calculator" aria-hidden="true" />
+            </div>
           </div>
-          <div className="erp-fin-badge">
-            <i className="fa-solid fa-calculator" aria-hidden="true" />
-          </div>
-        </div>
+        )}
 
-        <div className="erp-fin-card">
-          <div>
-            <span>{ar ? "إجمالي المصروفات" : "Total Expenses"}</span>
-            <strong>{money(totalExpenses)}</strong>
+        {canViewExpenses && (
+          <div className="erp-fin-card">
+            <div>
+              <span>{ar ? "إجمالي المصروفات" : "Total Expenses"}</span>
+              <strong>{money(totalExpenses)}</strong>
+            </div>
+            <div className="erp-fin-badge red">
+              <i className="fa-solid fa-wallet" aria-hidden="true" />
+            </div>
           </div>
-          <div className="erp-fin-badge red">
-            <i className="fa-solid fa-wallet" aria-hidden="true" />
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Bottom Operational Tables */}
       <div className="dashboard-bottom-grid">
         <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h3>{ar ? "أحدث الحركات المالية" : "Recent Operations"}</h3>
-              <p>
-                {ar
-                  ? "آخر فواتير البيع والشراء والمصروفات"
-                  : "Latest sales, purchases, and expense vouchers"}
-              </p>
+            <div className="panel-heading">
+              <div>
+                <h3>{ar ? "أحدث الحركات المسموحة" : "Recent Operations"}</h3>
+                <p>
+                  {ar
+                    ? "آخر العمليات ضمن نطاق صلاحياتك"
+                    : "Latest operations within your role scope"}
+                </p>
+              </div>
             </div>
-          </div>
 
           <div className="transactions-table-wrap">
             <table className="transactions-table">
@@ -707,19 +792,21 @@ export default function Dashboard() {
             ))
           )}
 
-          <div className="inventory-item">
-            <div className="inventory-info">
-              <strong>{ar ? "صافي المكسب التقديري" : "Estimated Net Result"}</strong>
-              <span>
-                {ar
-                  ? `المبيعات - المشتريات - المصروفات`
-                  : `Sales - Purchases - Expenses`}
-              </span>
+          {canViewNetProfit && (
+            <div className="inventory-item">
+              <div className="inventory-info">
+                <strong>{ar ? "صافي المكسب التقديري" : "Estimated Net Result"}</strong>
+                <span>
+                  {ar
+                    ? `المبيعات - المشتريات - المصروفات`
+                    : `Sales - Purchases - Expenses`}
+                </span>
+              </div>
+              <strong className={netResult >= 0 ? "amount-positive" : "amount-negative"}>
+                {money(netResult)}
+              </strong>
             </div>
-            <strong className={netResult >= 0 ? "amount-positive" : "amount-negative"}>
-              {money(netResult)}
-            </strong>
-          </div>
+          )}
         </section>
       </div>
 

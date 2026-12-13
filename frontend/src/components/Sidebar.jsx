@@ -1,7 +1,9 @@
 import { memo, useMemo, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import Logo from "./Logo";
+import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
+import { canAccessRoute, hasUserPermission } from "../utils/permissions";
 
 const icons = {
   dashboard: <i className="fa-solid fa-table-cells-large" />,
@@ -23,17 +25,54 @@ const icons = {
   hr: <i className="fa-solid fa-people-group" />,
   assetsProjects: <i className="fa-solid fa-building-shield" />,
   settings: <i className="fa-solid fa-gear" />,
+  profile: <i className="fa-solid fa-user-shield" />,
   masterData: <i className="fa-solid fa-address-card" />,
   pos: <i className="fa-solid fa-cash-register" />,
+  store: <i className="fa-solid fa-store" />,
 };
 
 function Sidebar({ isOpen = false, onClose }) {
+  const { user } = useAuth();
   const { language } = useLanguage();
   const isArabic = language === "ar";
   const location = useLocation();
+  const isCustomer = user?.role === "customer";
+  const canManageCompanySettings = hasUserPermission(user, "settings.company.manage");
 
-  const menuGroups = useMemo(
+  const customerNavItems = useMemo(
     () => [
+      {
+        tab: "overview",
+        to: "/customer-portal?tab=overview",
+        icon: "dashboard",
+        label: isArabic ? "ملخص حسابي" : "My Dashboard",
+      },
+      {
+        tab: "shop",
+        to: "/customer-portal?tab=shop",
+        icon: "store",
+        label: isArabic ? "تصفح الأصناف وطلب أوردر" : "Browse & Place Order",
+      },
+      {
+        tab: "invoices",
+        to: "/customer-portal?tab=invoices",
+        icon: "salesErp",
+        label: isArabic ? "فواتيري وكشف الحساب" : "Invoices & Statement",
+      },
+      {
+        tab: "returns",
+        to: "/customer-portal?tab=returns",
+        icon: "returns",
+        label: isArabic ? "مرتجعاتي" : "My Returns",
+      },
+    ],
+    [isArabic]
+  );
+
+  const menuGroups = useMemo(() => {
+    if (isCustomer) return [];
+
+    const rawGroups = [
       {
         id: "overview",
         title: isArabic ? "الرئيسية" : "OVERVIEW",
@@ -89,14 +128,19 @@ function Sidebar({ isOpen = false, onClose }) {
           { path: "/master-data", icon: "masterData", label: isArabic ? "البيانات والمستخدمون والصلاحيات" : "Master Data, Users & Permissions" },
         ],
       },
-    ],
-    [isArabic]
-  );
+    ];
 
-  // Determine which group contains the active route so it stays open automatically
+    return rawGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => canAccessRoute(user, item.path)),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [isArabic, isCustomer, user]);
+
   const activeGroupId = useMemo(() => {
     const found = menuGroups.find((g) => g.items.some((i) => location.pathname.startsWith(i.path)));
-    return found ? found.id : "overview";
+    return found ? found.id : menuGroups[0]?.id || "overview";
   }, [location.pathname, menuGroups]);
 
   const [openGroupId, setOpenGroupId] = useState(null);
@@ -109,6 +153,11 @@ function Sidebar({ isOpen = false, onClose }) {
     });
   };
 
+  const currentPortalTab = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("tab") || "overview";
+  }, [location.search]);
+
   return (
     <aside
       className={`sidebar ${isOpen ? "open" : ""}`}
@@ -117,92 +166,156 @@ function Sidebar({ isOpen = false, onClose }) {
       <div className="sidebar-brand">
         <Logo />
         <div className="sidebar-brand-caption">
-          {isArabic ? "نظام إدارة الأعمال ERP" : "ENTERPRISE ERP"}
+          {isCustomer
+            ? isArabic
+              ? "بوابة العميل الخاصة"
+              : "CUSTOMER PORTAL"
+            : isArabic
+              ? "نظام إدارة الأعمال ERP"
+              : "ENTERPRISE ERP"}
         </div>
       </div>
 
       <nav className="sidebar-menu sidebar-menu-clean" aria-label={isArabic ? "القائمة الرئيسية" : "Main menu"}>
-        {menuGroups.map((group) => {
-          const isOverview = group.id === "overview";
-          const isExpanded = isOverview || currentOpenId === group.id;
-
-          return (
-            <div className="sidebar-group sidebar-accordion-group" key={group.id}>
-              {isOverview ? (
-                <div className="sidebar-label">{group.title}</div>
-              ) : (
-                <button
-                  type="button"
-                  className={`sidebar-accordion-trigger ${isExpanded ? "expanded" : ""}`}
-                  onClick={() => toggleGroup(group.id)}
-                  aria-expanded={isExpanded}
-                >
-                  <span className="sidebar-accordion-title">
-                    <i className={`fa-solid ${group.icon}`} aria-hidden="true" />
-                    <span>{group.title}</span>
-                  </span>
-                  <i
-                    className={`fa-solid fa-chevron-${isExpanded ? "up" : "down"} sidebar-accordion-chevron`}
-                    aria-hidden="true"
-                  />
-                </button>
-              )}
-
-              {isExpanded && (
-                <div className={`sidebar-group-items ${isOverview ? "" : "sidebar-submenu-tree"}`}>
-                  {group.items.map((item) => (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => {
-                        setOpenGroupId(group.id);
-                        onClose?.();
-                      }}
-                      className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <span className="menu-icon" aria-hidden="true">
-                            {icons[item.icon]}
-                          </span>
-                          <span className="menu-item-label">{item.label}</span>
-                          {isActive && <span className="menu-active-indicator" />}
-                        </>
-                      )}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
+        {isCustomer ? (
+          <div className="sidebar-group">
+            <div className="sidebar-label">{isArabic ? "خدمات حسابي" : "MY ACCOUNT"}</div>
+            <div className="sidebar-group-items">
+              {customerNavItems.map((item) => {
+                const isActive =
+                  location.pathname === "/customer-portal" && currentPortalTab === item.tab;
+                return (
+                  <Link
+                    key={item.tab}
+                    to={item.to}
+                    onClick={() => onClose?.()}
+                    className={`menu-item ${isActive ? "active" : ""}`}
+                  >
+                    <span className="menu-icon" aria-hidden="true">
+                      {icons[item.icon]}
+                    </span>
+                    <span className="menu-item-label">{item.label}</span>
+                    {isActive && <span className="menu-active-indicator" />}
+                  </Link>
+                );
+              })}
             </div>
-          );
-        })}
+          </div>
+        ) : (
+          menuGroups.map((group) => {
+            const isOverview = group.id === "overview";
+            const isExpanded = isOverview || currentOpenId === group.id;
+
+            return (
+              <div className="sidebar-group sidebar-accordion-group" key={group.id}>
+                {isOverview ? (
+                  <div className="sidebar-label">{group.title}</div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`sidebar-accordion-trigger ${isExpanded ? "expanded" : ""}`}
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={isExpanded}
+                  >
+                    <span className="sidebar-accordion-title">
+                      <i className={`fa-solid ${group.icon}`} aria-hidden="true" />
+                      <span>{group.title}</span>
+                    </span>
+                    <i
+                      className={`fa-solid fa-chevron-${isExpanded ? "up" : "down"} sidebar-accordion-chevron`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+
+                {isExpanded && (
+                  <div className={`sidebar-group-items ${isOverview ? "" : "sidebar-submenu-tree"}`}>
+                    {group.items.map((item) => (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        onClick={() => {
+                          setOpenGroupId(group.id);
+                          onClose?.();
+                        }}
+                        className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
+                      >
+                        {({ isActive }) => (
+                          <>
+                            <span className="menu-icon" aria-hidden="true">
+                              {icons[item.icon]}
+                            </span>
+                            <span className="menu-item-label">{item.label}</span>
+                            {isActive && <span className="menu-active-indicator" />}
+                          </>
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </nav>
 
       <div className="sidebar-bottom">
-        <NavLink
-          to="/settings"
-          onClick={onClose}
-          className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
-        >
-          {({ isActive }) => (
-            <>
-              <span className="menu-icon" aria-hidden="true">
-                {icons.settings}
-              </span>
-              <span className="menu-item-label">
-                {isArabic ? "الإعدادات" : "Settings"}
-              </span>
-              {isActive && <span className="menu-active-indicator" />}
-            </>
-          )}
-        </NavLink>
+        {isCustomer ? (
+          <Link
+            to="/customer-portal?tab=profile"
+            onClick={onClose}
+            className={`menu-item ${
+              location.pathname === "/customer-portal" && currentPortalTab === "profile" ? "active" : ""
+            }`}
+          >
+            <span className="menu-icon" aria-hidden="true">
+              {icons.profile}
+            </span>
+            <span className="menu-item-label">
+              {isArabic ? "بياناتي والأمان" : "My Profile & Security"}
+            </span>
+            {location.pathname === "/customer-portal" && currentPortalTab === "profile" && (
+              <span className="menu-active-indicator" />
+            )}
+          </Link>
+        ) : (
+          <NavLink
+            to="/settings"
+            onClick={onClose}
+            className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
+          >
+            {({ isActive }) => (
+              <>
+                <span className="menu-icon" aria-hidden="true">
+                  {canManageCompanySettings ? icons.settings : icons.profile}
+                </span>
+                <span className="menu-item-label">
+                  {canManageCompanySettings
+                    ? isArabic
+                      ? "الإعدادات"
+                      : "Settings"
+                    : isArabic
+                      ? "ملفي الشخصي"
+                      : "My Profile"}
+                </span>
+                {isActive && <span className="menu-active-indicator" />}
+              </>
+            )}
+          </NavLink>
+        )}
 
         <div className="sidebar-version">
           <span className="version-dot" aria-hidden="true" />
           <div className="sidebar-version-text">
-            <strong>NEXORA Egyptian ERP</strong>
+            <strong>{isCustomer ? (isArabic ? "بوابة عملاء ميزان" : "Mizan Customer Portal") : "NEXORA Egyptian ERP"}</strong>
             <span>
-              {isArabic ? "الإصدار 2.9 · EAS & ETA" : "Version 2.9 · EAS & ETA"}
+              {isCustomer
+                ? isArabic
+                  ? "حساب عميل مؤمّن"
+                  : "Verified Client Account"
+                : isArabic
+                  ? "الإصدار 2.9 · EAS & ETA"
+                  : "Version 2.9 · EAS & ETA"}
             </span>
           </div>
         </div>

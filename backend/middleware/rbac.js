@@ -10,6 +10,7 @@ const PERMISSION_CATALOG = [
   "org.roles.view",
   "org.roles.manage",
   "org.audit.view",
+  "settings.company.manage",
 
   // Accounting Core
   "accounting.coa.view",
@@ -23,17 +24,25 @@ const PERMISSION_CATALOG = [
   "accounting.reports.view",
   "accounting.integrity.run",
 
-  // Cash, Banks & Vouchers
+  // Cash, Banks, Vouchers & Expenses
   "treasury.vouchers.view",
   "treasury.vouchers.create",
   "treasury.vouchers.post",
   "treasury.checks.manage",
   "treasury.reconciliation.manage",
+  "expenses.view",
+  "expenses.manage",
 
-  // Sales, Purchases, Inventory, Taxes, HR, Assets, Projects, CRM
+  // Sales, POS, Purchases, Inventory, Taxes, HR, Assets, Projects, CRM
+  "pos.use",
+  "pos.reports.view",
   "sales.view",
   "sales.manage",
   "sales.eta.submit",
+  "customers.view",
+  "customers.manage",
+  "returns.view",
+  "returns.manage",
   "purchases.view",
   "purchases.manage",
   "inventory.view",
@@ -46,33 +55,90 @@ const PERMISSION_CATALOG = [
   "projects.manage",
   "crm.view",
   "crm.manage",
+
+  // Customer Self-Service Portal
+  "portal.view",
+  "portal.orders.create",
+  "portal.returns.create",
 ];
 
-// Default permissions fallback for legacy roles when user has no roleId assigned yet
+// Default permissions fallback for roles when user has no custom roleId assigned
 const LEGACY_ROLE_PERMISSIONS = {
   admin: ["*"],
-  manager: PERMISSION_CATALOG.filter((p) => !p.endsWith(".manage") || !p.startsWith("org.roles")),
-  staff: [
+  manager: [
     "org.companies.view",
     "org.branches.view",
+    "org.audit.view",
+    "settings.company.manage",
     "accounting.coa.view",
+    "accounting.coa.manage",
     "accounting.journals.view",
     "accounting.journals.create",
+    "accounting.journals.post",
+    "accounting.journals.reverse",
     "accounting.fiscal.view",
+    "accounting.fiscal.manage",
     "accounting.reports.view",
+    "accounting.integrity.run",
     "treasury.vouchers.view",
     "treasury.vouchers.create",
+    "treasury.vouchers.post",
+    "treasury.checks.manage",
+    "treasury.reconciliation.manage",
+    "expenses.view",
+    "expenses.manage",
+    "pos.reports.view",
     "sales.view",
     "sales.manage",
+    "sales.eta.submit",
+    "customers.view",
+    "customers.manage",
+    "returns.view",
+    "returns.manage",
     "purchases.view",
+    "purchases.manage",
+    "inventory.view",
+    "inventory.manage",
+    "assets.view",
+    "assets.manage",
+    "projects.view",
+    "projects.manage",
+    "crm.view",
+  ],
+  cashier: [
+    "pos.use",
+    "pos.reports.view",
+    "sales.view",
+    "sales.manage",
+    "customers.view",
+    "customers.manage",
+    "returns.view",
+    "returns.manage",
+    "inventory.view",
+  ],
+  staff: [
+    "sales.view",
+    "sales.manage",
+    "customers.view",
+    "customers.manage",
+    "returns.view",
+    "returns.manage",
     "inventory.view",
     "crm.view",
+  ],
+  customer: [
+    "portal.view",
+    "portal.orders.create",
+    "portal.returns.create",
   ],
 };
 
 async function resolveUserPermissions(user) {
   if (!user) return new Set();
   if (user.role === "admin") return new Set(["*"]);
+  if (user.role === "customer") {
+    return new Set(LEGACY_ROLE_PERMISSIONS.customer);
+  }
 
   const perms = new Set(user.customPermissions || []);
   if (user.roleId) {
@@ -89,6 +155,14 @@ async function resolveUserPermissions(user) {
   }
 
   return perms;
+}
+
+async function serializeUserWithPermissions(user) {
+  if (!user) return null;
+  const plain = typeof user.toJSON === "function" ? user.toJSON() : { ...user };
+  const permSet = await resolveUserPermissions(user);
+  plain.permissions = Array.from(permSet);
+  return plain;
 }
 
 function hasPermission(permSet, requiredPermission) {
@@ -133,7 +207,9 @@ function requirePermission(...requiredPermissions) {
 
 module.exports = {
   PERMISSION_CATALOG,
+  LEGACY_ROLE_PERMISSIONS,
   resolveUserPermissions,
+  serializeUserWithPermissions,
   hasPermission,
   requirePermission,
 };

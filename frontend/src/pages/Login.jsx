@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import { useAuth } from "../context/authContext";
@@ -7,9 +7,10 @@ import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
 import API from "../api/axios";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { canAccessRoute, getDefaultRouteForUser } from "../utils/permissions";
 
 export default function Login() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
   const { language, toggleLanguage } = useLanguage();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -26,13 +27,14 @@ export default function Login() {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [recoverySubmitting, setRecoverySubmitting] = useState(false);
-  const [savedAccounts, setSavedAccounts] = useState(() => {
+
+  useEffect(() => {
     try {
-      return JSON.parse(localStorage.getItem("mizan_saved_accounts") || "[]");
+      localStorage.removeItem("mizan_saved_accounts");
     } catch {
-      return [];
+      // Ignore storage errors
     }
-  });
+  }, []);
 
   const closeRecovery = useCallback(() => {
     if (!recoverySubmitting) setShowRecovery(false);
@@ -41,7 +43,7 @@ export default function Login() {
   useEscapeKey(showRecovery, closeRecovery);
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getDefaultRouteForUser(user)} replace />;
   }
 
   async function handleSubmit(e) {
@@ -55,15 +57,13 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      await login(email.trim(), password, rememberMe);
-      const accounts = [
-        { email: email.trim(), name: email.trim().split("@")[0] },
-        ...savedAccounts.filter((item) => item.email !== email.trim()),
-      ].slice(0, 5);
-      localStorage.setItem("mizan_saved_accounts", JSON.stringify(accounts));
-      setSavedAccounts(accounts);
+      const loggedUser = await login(email.trim(), password, rememberMe);
       showToast(ar ? "تم تسجيل الدخول بنجاح" : "Logged in successfully", "success");
-      const target = location.state?.from || "/dashboard";
+      const requestedFrom = location.state?.from;
+      const target =
+        requestedFrom && canAccessRoute(loggedUser, requestedFrom)
+          ? requestedFrom
+          : getDefaultRouteForUser(loggedUser);
       navigate(target, { replace: true });
     } catch (err) {
       setError(getLocalizedError(err, ar, "فشل تسجيل الدخول.", "Login failed."));
@@ -210,27 +210,6 @@ export default function Login() {
                   {ar ? "نسيت كلمة المرور؟" : "Forgot password?"}
                 </button>
               </div>
-
-              {savedAccounts.length > 0 && (
-                <div className="saved-accounts">
-                  <select
-                    aria-label={ar ? "حسابات محفوظة" : "Saved accounts"}
-                    defaultValue=""
-                    onChange={(e) => {
-                      const account = savedAccounts.find((item) => item.email === e.target.value);
-                      if (account) setEmail(account.email);
-                    }}
-                  >
-                    <option value="" disabled>{ar ? "اختر حساباً محفوظاً" : "Choose a saved account"}</option>
-                    {savedAccounts.map((account) => (
-                      <option key={account.email} value={account.email}>{account.name} — {account.email}</option>
-                    ))}
-                  </select>
-                  <button type="button" className="secondary-btn" onClick={() => { setEmail(""); setPassword(""); }}>
-                    {ar ? "إضافة حساب آخر" : "Add another account"}
-                  </button>
-                </div>
-              )}
 
               <button type="submit" className="primary-btn auth-submit" disabled={submitting}>
                 {submitting ? (

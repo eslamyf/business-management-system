@@ -1,17 +1,66 @@
+const crypto = require("crypto");
 const User = require("../models/User");
+const Customer = require("../models/Customer");
 const PasswordReset = require("../models/PasswordReset");
 const AppError = require("../errors/AppError");
 const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
-const crypto = require("crypto");
+const { serializeUserWithPermissions } = require("../middleware/rbac");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+async function ensureLinkedCustomerForUser(user, extra = {}) {
+  if (!user || user.role !== "customer") return null;
+
+  let customer = null;
+  if (user.customerId) {
+    customer = await Customer.findById(user.customerId);
+  }
+  if (!customer && user.email) {
+    customer = await Customer.findOne({ email: user.email.toLowerCase() });
+  }
+
+  const nextPhone = typeof extra.phone === "string" ? extra.phone.trim() : user.phone || "";
+  const nextAddress = typeof extra.address === "string" ? extra.address.trim() : user.address || "";
+
+  if (!customer) {
+    customer = await Customer.create({
+      name: user.name,
+      email: user.email.toLowerCase(),
+      phone: nextPhone,
+      address: nextAddress,
+      status: "Active",
+      customerType: "B2C",
+      createdBy: user._id,
+    });
+  } else {
+    let changed = false;
+    if (nextPhone && !customer.phone) {
+      customer.phone = nextPhone;
+      changed = true;
+    }
+    if (nextAddress && !customer.address) {
+      customer.address = nextAddress;
+      changed = true;
+    }
+    if (changed) await customer.save();
+  }
+
+  if (!user.customerId || String(user.customerId) !== String(customer._id)) {
+    user.customerId = customer._id;
+    await User.updateOne({ _id: user._id }, { $set: { customerId: customer._id } });
+  }
+
+  return customer;
+}
+
 async function register(req, res, next) {
   try {
-    const { name, email, password } = req.body || {};
+    const { name, email, password, phone = "", address = "" } = req.body || {};
 
     const trimmedName = typeof name === "string" ? name.trim() : "";
     const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const trimmedPhone = typeof phone === "string" ? phone.trim().slice(0, 30) : "";
+    const trimmedAddress = typeof address === "string" ? address.trim().slice(0, 300) : "";
 
     if (!trimmedName || !normalizedEmail || typeof password !== "string") {
       throw new AppError("Name, email, and password are required", 400, "VALIDATION_ERROR");
@@ -30,12 +79,18 @@ async function register(req, res, next) {
       throw new AppError("An account with this email already exists", 409, "USER_EXISTS");
     }
 
+    // Public self-registration ALWAYS creates an isolated Customer account
     const user = await User.create({
       name: trimmedName,
       email: normalizedEmail,
       password,
-      role: "staff",
+      role: "customer",
+      phone: trimmedPhone,
+      address: trimmedAddress,
+      customPermissions: [],
     });
+
+    await ensureLinkedCustomerForUser(user, { phone: trimmedPhone, address: trimmedAddress });
 
     const token = signToken(user);
     setAuthCookie(res, token);
@@ -43,7 +98,7 @@ async function register(req, res, next) {
     return res.status(201).json({
       message: "Account created successfully",
       token,
-      user: user.toJSON(),
+      user: await serializeUserWithPermissions(user),
     });
   } catch (error) {
     return next(error);
@@ -69,21 +124,32 @@ async function login(req, res, next) {
       throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
     }
 
+    if (user.role === "customer") {
+      await ensureLinkedCustomerForUser(user);
+    }
+
     const token = signToken(user);
     setAuthCookie(res, token, Boolean(rememberMe));
 
     return res.json({
       message: "Logged in successfully",
       token,
-      user: user.toJSON(),
+      user: await serializeUserWithPermissions(user),
     });
   } catch (error) {
     return next(error);
   }
 }
 
-async function getMe(req, res) {
-  return res.json({ user: req.user.toJSON() });
+async function getMe(req, res, next) {
+  try {
+    if (req.user?.role === "customer" && !req.user.customerId) {
+      await ensureLinkedCustomerForUser(req.user);
+    }
+    return res.json({ user: await serializeUserWithPermissions(req.user) });
+  } catch (error) {
+    return next(error);
+  }
 }
 
 async function logout(req, res) {
@@ -93,7 +159,7 @@ async function logout(req, res) {
 
 async function updateProfile(req, res, next) {
   try {
-    const { name, currentPassword, newPassword } = req.body || {};
+    const { name, phone, address, currentPassword, newPassword } = req.body || {};
     const user = await User.findById(req.user._id).select("+password");
 
     if (!user) {
@@ -102,6 +168,12 @@ async function updateProfile(req, res, next) {
 
     if (typeof name === "string" && name.trim()) {
       user.name = name.trim();
+    }
+    if (typeof phone === "string") {
+      user.phone = phone.trim().slice(0, 30);
+    }
+    if (typeof address === "string") {
+      user.address = address.trim().slice(0, 300);
     }
 
     if (newPassword) {
@@ -116,9 +188,22 @@ async function updateProfile(req, res, next) {
 
     await user.save();
 
+    if (user.role === "customer") {
+      const customer = await ensureLinkedCustomerForUser(user, {
+        phone: user.phone,
+        address: user.address,
+      });
+      if (customer) {
+        customer.name = user.name;
+        if (typeof phone === "string") customer.phone = user.phone;
+        if (typeof address === "string") customer.address = user.address;
+        await customer.save();
+      }
+    }
+
     return res.json({
       message: "Profile updated successfully",
-      user: user.toJSON(),
+      user: await serializeUserWithPermissions(user),
     });
   } catch (error) {
     return next(error);
@@ -198,6 +283,7 @@ async function resetPassword(req, res, next) {
 }
 
 module.exports = {
+  ensureLinkedCustomerForUser,
   register,
   login,
   logout,

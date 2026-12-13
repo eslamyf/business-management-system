@@ -27,6 +27,7 @@ const reportsRoutes = require("./routes/reports");
 const hrRoutes = require("./routes/hr");
 const assetsProjectsRoutes = require("./routes/assetsProjects");
 const erpExtrasRoutes = require("./routes/erpExtras");
+const customerPortalRoutes = require("./routes/customerPortal");
 
 function createApp() {
   const app = express();
@@ -110,6 +111,7 @@ function createApp() {
   app.use("/api/hr", hrRoutes);
   app.use("/api/assets-projects", assetsProjectsRoutes);
   app.use("/api/erp", erpExtrasRoutes);
+  app.use("/api/customer-portal", customerPortalRoutes);
   app.use("/api", systemRoutes);
 
   app.use(notFoundHandler);

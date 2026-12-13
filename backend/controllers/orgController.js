@@ -5,11 +5,13 @@ const Currency = require("../models/Currency");
 const Role = require("../models/Role");
 const AuditLog = require("../models/AuditLog");
 const User = require("../models/User");
+const Customer = require("../models/Customer");
 const Representative = require("../models/Representative");
 const AppError = require("../errors/AppError");
 const { ensureErpFoundation } = require("../seed/erpSeed");
 const { logAudit } = require("../services/auditService");
 const { PERMISSION_CATALOG } = require("../middleware/rbac");
+const { ensureLinkedCustomerForUser } = require("./authController");
 
 async function resolveCompanyId(req) {
   const requested = req.query.companyId || req.body?.companyId || req.headers["x-company-id"];
@@ -244,6 +246,29 @@ async function createRole(req, res, next) {
   }
 }
 
+async function updateRole(req, res, next) {
+  try {
+    const role = await Role.findById(req.params.id);
+    if (!role) throw new AppError("Role not found", 404, "ROLE_NOT_FOUND");
+    if (typeof req.body.nameAr === "string" && req.body.nameAr.trim()) {
+      role.nameAr = req.body.nameAr.trim();
+    }
+    if (typeof req.body.nameEn === "string" && req.body.nameEn.trim()) {
+      role.nameEn = req.body.nameEn.trim();
+    }
+    if (typeof req.body.description === "string") {
+      role.description = req.body.description.trim();
+    }
+    if (Array.isArray(req.body.permissions)) {
+      role.permissions = req.body.permissions;
+    }
+    await role.save();
+    res.json(role);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function listAuditLogs(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
@@ -277,8 +302,15 @@ async function listAuditLogs(req, res, next) {
 
 async function listUsers(req, res, next) {
   try {
-    const users = await User.find().populate("representativeId", "nameAr code").sort({ name: 1 });
-    res.json({ users });
+    const [users, customers] = await Promise.all([
+      User.find()
+        .populate("representativeId", "nameAr code")
+        .populate("roleId", "nameAr nameEn code")
+        .populate("customerId", "name email phone")
+        .sort({ name: 1 }),
+      Customer.find().select("name email phone").sort({ name: 1 }),
+    ]);
+    res.json({ users, customers });
   } catch (error) {
     next(error);
   }
@@ -295,11 +327,57 @@ async function createUser(req, res, next) {
       role: req.body.role || "staff",
       roleId: req.body.roleId || null,
       representativeId: req.body.representativeId || null,
+      customerId: req.body.customerId || null,
+      phone: req.body.phone || "",
+      address: req.body.address || "",
       companyId: req.body.companyId || null,
       customPermissions: Array.isArray(req.body.customPermissions) ? req.body.customPermissions : [],
       isActive: req.body.isActive !== false,
     });
+    if (user.role === "customer" && !user.customerId) {
+      await ensureLinkedCustomerForUser(user);
+    }
     res.status(201).json(user);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateUser(req, res, next) {
+  try {
+    const user = await User.findById(req.params.id).select("+password");
+    if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+
+    if (typeof req.body.name === "string" && req.body.name.trim()) {
+      user.name = req.body.name.trim();
+    }
+    if (["admin", "manager", "cashier", "staff", "customer"].includes(req.body.role)) {
+      user.role = req.body.role;
+    }
+    if (req.body.roleId !== undefined) {
+      user.roleId = req.body.roleId || null;
+    }
+    if (req.body.representativeId !== undefined) {
+      user.representativeId = req.body.representativeId || null;
+    }
+    if (req.body.customerId !== undefined) {
+      user.customerId = req.body.customerId || null;
+    }
+    if (Array.isArray(req.body.customPermissions)) {
+      user.customPermissions = req.body.customPermissions;
+    }
+    if (typeof req.body.isActive === "boolean") {
+      user.isActive = req.body.isActive;
+    }
+    if (typeof req.body.password === "string" && req.body.password.length >= 6) {
+      user.password = req.body.password;
+    }
+
+    await user.save();
+    if (user.role === "customer" && !user.customerId) {
+      await ensureLinkedCustomerForUser(user);
+    }
+    res.json(user);
   } catch (error) {
     next(error);
   }
@@ -339,9 +417,11 @@ module.exports = {
   updateCurrencyRate,
   listRoles,
   createRole,
+  updateRole,
   listAuditLogs,
   listUsers,
   createUser,
+  updateUser,
   listRepresentatives,
   createRepresentative,
 };

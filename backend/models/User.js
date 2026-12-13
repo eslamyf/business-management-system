@@ -27,8 +27,8 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["admin", "manager", "cashier", "staff"],
-      default: "staff",
+      enum: ["admin", "manager", "cashier", "staff", "customer"],
+      default: "customer",
     },
     roleId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -39,6 +39,23 @@ const userSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Representative",
       default: null,
+    },
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+      default: "",
+    },
+    address: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
     },
     companyId: {
       type: mongoose.Schema.Types.ObjectId,

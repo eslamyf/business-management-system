@@ -7,6 +7,11 @@ const StockMovement = require("../models/StockMovement");
 const Expense = require("../models/Expense");
 const Transaction = require("../models/Transaction");
 const Setting = require("../models/Setting");
+const { resolveUserPermissions, hasPermission } = require("../middleware/rbac");
+const { resolveCurrentCustomer } = require("./customerPortalController");
+
+const PUBLIC_PRODUCT_FIELDS =
+  "name itemType category price stock sku unitCode unitNameAr taxable vatRate createdAt";
 
 async function getOrCreateSettings() {
   let settings = await Setting.findOne({ key: "default" });
@@ -16,8 +21,65 @@ async function getOrCreateSettings() {
   return settings;
 }
 
+function sanitizePublicSettings(settingsDoc) {
+  if (!settingsDoc) return null;
+  return {
+    companyName: settingsDoc.companyName,
+    companyNameEn: settingsDoc.companyNameEn,
+    slogan: settingsDoc.slogan,
+    currency: settingsDoc.currency,
+    taxRate: settingsDoc.taxRate,
+  };
+}
+
 async function getBootstrap(req, res, next) {
   try {
+    // 1. Strict Customer Isolation — never leak internal company data
+    if (req.user?.role === "customer") {
+      const customer = await resolveCurrentCustomer(req.user);
+      const [products, sales, settings] = await Promise.all([
+        Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),
+        Sale.find({ customerId: customer._id })
+          .select("-attachments")
+          .sort({ createdAt: -1 })
+          .lean()
+          .limit(300),
+        getOrCreateSettings(),
+      ]);
+
+      const saleIds = sales.map((s) => s._id);
+      const returns =
+        saleIds.length > 0
+          ? await ReturnModel.find({ saleId: { $in: saleIds } })
+              .sort({ createdAt: -1 })
+              .lean()
+          : [];
+
+      res.set("Cache-Control", "private, no-store");
+      return res.json({
+        customers: [customer.toJSON()],
+        products,
+        sales,
+        purchases: [],
+        returns,
+        stockMovements: [],
+        expenses: [],
+        transactions: [],
+        settings: sanitizePublicSettings(settings),
+      });
+    }
+
+    // 2. Role & Permission-Scoped Internal Staff Bootstrap
+    const permSet = await resolveUserPermissions(req.user);
+    const canViewCustomers = hasPermission(permSet, "customers.view") || hasPermission(permSet, "sales.view");
+    const canViewProducts = hasPermission(permSet, "inventory.view") || hasPermission(permSet, "sales.view");
+    const canViewSales = hasPermission(permSet, "sales.view");
+    const canViewPurchases = hasPermission(permSet, "purchases.view");
+    const canViewReturns = hasPermission(permSet, "returns.view") || hasPermission(permSet, "sales.view");
+    const canViewStockMovements = hasPermission(permSet, "inventory.manage") || hasPermission(permSet, "accounting.reports.view");
+    const canViewExpenses = hasPermission(permSet, "expenses.view") || hasPermission(permSet, "treasury.vouchers.view");
+    const canViewTransactions = hasPermission(permSet, "accounting.reports.view") || hasPermission(permSet, "treasury.vouchers.view");
+
     const [
       customers,
       products,
@@ -29,14 +91,18 @@ async function getBootstrap(req, res, next) {
       transactions,
       settings,
     ] = await Promise.all([
-      Customer.find().sort({ createdAt: -1 }).lean().limit(500),
-      Product.find().sort({ createdAt: -1 }).lean().limit(1000),
-      Sale.find().select("-attachments").sort({ createdAt: -1 }).lean().limit(500),
-      Purchase.find().sort({ createdAt: -1 }).lean().limit(500),
-      ReturnModel.find().sort({ createdAt: -1 }).lean().limit(500),
-      StockMovement.find().sort({ date: -1, createdAt: -1 }).lean().limit(1000),
-      Expense.find().sort({ date: -1, createdAt: -1 }).lean().limit(500),
-      Transaction.find().sort({ createdAt: -1 }).lean().limit(1000),
+      canViewCustomers ? Customer.find().sort({ createdAt: -1 }).lean().limit(500) : Promise.resolve([]),
+      canViewProducts
+        ? (canViewPurchases
+            ? Product.find().sort({ createdAt: -1 }).lean().limit(1000)
+            : Product.find().select("-purchasePrice -averageCost").sort({ createdAt: -1 }).lean().limit(1000))
+        : Promise.resolve([]),
+      canViewSales ? Sale.find().select("-attachments").sort({ createdAt: -1 }).lean().limit(500) : Promise.resolve([]),
+      canViewPurchases ? Purchase.find().sort({ createdAt: -1 }).lean().limit(500) : Promise.resolve([]),
+      canViewReturns ? ReturnModel.find().sort({ createdAt: -1 }).lean().limit(500) : Promise.resolve([]),
+      canViewStockMovements ? StockMovement.find().sort({ date: -1, createdAt: -1 }).lean().limit(1000) : Promise.resolve([]),
+      canViewExpenses ? Expense.find().sort({ date: -1, createdAt: -1 }).lean().limit(500) : Promise.resolve([]),
+      canViewTransactions ? Transaction.find().sort({ createdAt: -1 }).lean().limit(1000) : Promise.resolve([]),
       getOrCreateSettings(),
     ]);
 
@@ -60,6 +126,9 @@ async function getBootstrap(req, res, next) {
 async function getSettings(req, res, next) {
   try {
     const settings = await getOrCreateSettings();
+    if (req.user?.role === "customer") {
+      return res.json(sanitizePublicSettings(settings));
+    }
     return res.json(settings);
   } catch (error) {
     return next(error);
@@ -110,13 +179,42 @@ async function updateSettings(req, res, next) {
 
 async function getNotifications(req, res, next) {
   try {
+    // Customer-only notifications: only their own pending orders/invoices
+    if (req.user?.role === "customer") {
+      const customer = await resolveCurrentCustomer(req.user);
+      const myPendingSales = await Sale.find({
+        customerId: customer._id,
+        status: "Pending",
+      })
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .lean();
+
+      const items = myPendingSales.map((s) => ({
+        id: `my-sale-${s._id}`,
+        type: "pending_sale",
+        route: "/customer-portal?tab=invoices",
+        titleAr: `فاتورة مستحقة: ${s.productName}`,
+        titleEn: `Pending invoice: ${s.productName}`,
+        metaAr: `${Number(s.amount).toLocaleString()} ج.م · ${s.date}`,
+        metaEn: `${Number(s.amount).toLocaleString()} EGP · ${s.date}`,
+      }));
+
+      return res.json({ count: items.length, notifications: items });
+    }
+
+    const permSet = await resolveUserPermissions(req.user);
+    const canViewInventory = hasPermission(permSet, "inventory.view");
+    const canViewSales = hasPermission(permSet, "sales.view");
+    const canViewPurchases = hasPermission(permSet, "purchases.view");
+
     const settings = await getOrCreateSettings();
     const threshold = settings.lowStockThreshold ?? 5;
 
     const [lowStockProducts, pendingSales, pendingPurchases] = await Promise.all([
-      Product.find({ stock: { $lte: threshold } }).sort({ stock: 1 }).limit(10),
-      Sale.find({ status: "Pending" }).sort({ createdAt: -1 }).limit(5),
-      Purchase.find({ status: "Pending" }).sort({ createdAt: -1 }).limit(5),
+      canViewInventory ? Product.find({ stock: { $lte: threshold } }).sort({ stock: 1 }).limit(10) : Promise.resolve([]),
+      canViewSales ? Sale.find({ status: "Pending" }).sort({ createdAt: -1 }).limit(5) : Promise.resolve([]),
+      canViewPurchases ? Purchase.find({ status: "Pending" }).sort({ createdAt: -1 }).limit(5) : Promise.resolve([]),
     ]);
 
     const items = [
@@ -168,12 +266,55 @@ async function globalSearch(req, res, next) {
 
     const regex = new RegExp(escapeRegex(q), "i");
 
+    // Customer search: only store products and their own invoices
+    if (req.user?.role === "customer") {
+      const customer = await resolveCurrentCustomer(req.user);
+      const [products, mySales] = await Promise.all([
+        Product.find({ $or: [{ name: regex }, { category: regex }] })
+          .select("name price itemType stock")
+          .limit(6)
+          .lean(),
+        Sale.find({
+          customerId: customer._id,
+          $or: [{ productName: regex }, { description: regex }],
+        })
+          .limit(5)
+          .lean(),
+      ]);
+
+      const results = [
+        ...products.map((p) => ({
+          id: `p-${p._id}`,
+          type: "product",
+          route: "/customer-portal?tab=shop",
+          title: p.name,
+          subtitle: `${p.price} ج.م · ${p.itemType === "service" || p.stock > 0 ? "متوفر للطلب" : "غير متوفر"}`,
+        })),
+        ...mySales.map((s) => ({
+          id: `s-${s._id}`,
+          type: "sale",
+          route: "/customer-portal?tab=invoices",
+          title: `فاتورتي: ${s.productName}`,
+          subtitle: `${s.amount} ج.م (${s.status === "Paid" ? "نقدي/مسددة" : "آجلة"})`,
+        })),
+      ];
+
+      return res.json({ results });
+    }
+
+    const permSet = await resolveUserPermissions(req.user);
+    const canViewCustomers = hasPermission(permSet, "customers.view") || hasPermission(permSet, "sales.view");
+    const canViewProducts = hasPermission(permSet, "inventory.view") || hasPermission(permSet, "sales.view");
+    const canViewSales = hasPermission(permSet, "sales.view");
+    const canViewPurchases = hasPermission(permSet, "purchases.view");
+    const canViewExpenses = hasPermission(permSet, "expenses.view") || hasPermission(permSet, "treasury.vouchers.view");
+
     const [customers, products, sales, purchases, expenses] = await Promise.all([
-      Customer.find({ $or: [{ name: regex }, { email: regex }, { phone: regex }] }).limit(4),
-      Product.find({ $or: [{ name: regex }, { category: regex }] }).limit(4),
-      Sale.find({ $or: [{ customer: regex }, { productName: regex }] }).limit(4),
-      Purchase.find({ $or: [{ supplier: regex }, { productName: regex }] }).limit(4),
-      Expense.find({ $or: [{ title: regex }, { notes: regex }] }).limit(4),
+      canViewCustomers ? Customer.find({ $or: [{ name: regex }, { email: regex }, { phone: regex }] }).limit(4) : Promise.resolve([]),
+      canViewProducts ? Product.find({ $or: [{ name: regex }, { category: regex }] }).limit(4) : Promise.resolve([]),
+      canViewSales ? Sale.find({ $or: [{ customer: regex }, { productName: regex }] }).limit(4) : Promise.resolve([]),
+      canViewPurchases ? Purchase.find({ $or: [{ supplier: regex }, { productName: regex }] }).limit(4) : Promise.resolve([]),
+      canViewExpenses ? Expense.find({ $or: [{ title: regex }, { notes: regex }] }).limit(4) : Promise.resolve([]),
     ]);
 
     const results = [

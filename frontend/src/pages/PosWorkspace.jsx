@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
@@ -21,7 +21,7 @@ export default function PosWorkspace() {
     openingCash: "",
   });
 
-  async function reload() {
+  const fetchPosData = useCallback(async () => {
     const params = new URLSearchParams();
     if (fromDate) params.set("fromDate", fromDate);
     if (toDate) params.set("toDate", toDate);
@@ -29,11 +29,32 @@ export default function PosWorkspace() {
       api.get(`/erp-sales/pos/shifts${params.size ? `?${params}` : ""}`),
       api.get("/erp-sales/documents?limit=300"),
     ]);
-    setShifts(shiftRes.data || []);
-    setDocuments(docRes.data?.items || []);
-  }
+    return {
+      shifts: shiftRes.data || [],
+      documents: docRes.data?.items || [],
+    };
+  }, [fromDate, toDate]);
 
-  useEffect(() => { reload().catch(() => {}); }, [fromDate, toDate]);
+  const reload = useCallback(async () => {
+    const data = await fetchPosData();
+    setShifts(data.shifts);
+    setDocuments(data.documents);
+  }, [fetchPosData]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPosData()
+      .then((data) => {
+        if (active) {
+          setShifts(data.shifts);
+          setDocuments(data.documents);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [fetchPosData]);
 
   const openShift = async () => {
     try {

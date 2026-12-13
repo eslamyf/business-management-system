@@ -5,9 +5,10 @@ import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
+import { getDefaultRouteForUser } from "../utils/permissions";
 
 export default function Register() {
-  const { register, isAuthenticated } = useAuth();
+  const { register, isAuthenticated, user } = useAuth();
   const { language, toggleLanguage } = useLanguage();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -15,13 +16,15 @@ export default function Register() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getDefaultRouteForUser(user)} replace />;
   }
 
   async function handleSubmit(e) {
@@ -45,9 +48,15 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await register(name.trim(), email.trim(), password);
-      showToast(ar ? "تم إنشاء الحساب بنجاح" : "Account created successfully", "success");
-      navigate("/dashboard", { replace: true });
+      const createdUser = await register(
+        name.trim(),
+        email.trim(),
+        password,
+        phone.trim(),
+        address.trim()
+      );
+      showToast(ar ? "تم إنشاء حساب العميل بنجاح" : "Customer account created successfully", "success");
+      navigate(getDefaultRouteForUser(createdUser), { replace: true });
     } catch (err) {
       setError(getLocalizedError(err, ar, "تعذر إنشاء الحساب.", "Registration failed."));
     } finally {
@@ -104,11 +113,11 @@ export default function Register() {
             </div>
 
             <div className="auth-heading">
-              <h1>{ar ? "حساب جديد" : "Create Account"}</h1>
+              <h1>{ar ? "إنشاء حساب عميل جديد" : "Create Customer Account"}</h1>
               <p>
                 {ar
-                  ? "اعمل حسابك عشان تبدأ تدير شغلك على ميزان."
-                  : "Create your account to start managing your business on Mizan."}
+                  ? "أنشئ حسابك كعميل لمتابعة فواتيرك وكشف حسابك وطلب الأصناف مباشرة."
+                  : "Create your customer portal account to browse items, place orders, and track your invoices."}
               </p>
             </div>
 
@@ -144,6 +153,32 @@ export default function Register() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
                   required
+                />
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="reg-phone">{ar ? "رقم الهاتف (اختياري)" : "Phone Number (Optional)"}</label>
+                <input
+                  id="reg-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="010xxxxxxxx"
+                  maxLength={30}
+                />
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="reg-address">{ar ? "عنوان التوصيل (اختياري)" : "Delivery Address (Optional)"}</label>
+                <input
+                  id="reg-address"
+                  type="text"
+                  autoComplete="street-address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder={ar ? "المدينة، الشارع..." : "City, Street..."}
+                  maxLength={300}
                 />
               </div>
 

@@ -7,7 +7,11 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get("/bootstrap", ctrl.bootstrapErp);
+router.get(
+  "/bootstrap",
+  requirePermission("org.companies.view", "accounting.coa.view", "sales.view", "pos.use", "inventory.view"),
+  ctrl.bootstrapErp
+);
 
 router.get("/companies", requirePermission("org.companies.view"), ctrl.listCompanies);
 router.post("/companies", requirePermission("org.companies.manage"), ctrl.createCompany);
@@ -24,9 +28,13 @@ router.patch("/currencies/:id/rate", requirePermission("org.companies.manage"), 
 
 router.get("/roles", requirePermission("org.roles.view"), ctrl.listRoles);
 router.post("/roles", requirePermission("org.roles.manage"), ctrl.createRole);
+router.put("/roles/:id", requirePermission("org.roles.manage"), ctrl.updateRole);
+
 router.get("/users", requirePermission("org.roles.view"), ctrl.listUsers);
 router.post("/users", requirePermission("org.roles.manage"), ctrl.createUser);
-router.get("/representatives", requirePermission("org.roles.view"), ctrl.listRepresentatives);
+router.put("/users/:id", requirePermission("org.roles.manage"), ctrl.updateUser);
+
+router.get("/representatives", requirePermission("org.roles.view", "pos.use", "sales.view"), ctrl.listRepresentatives);
 router.post("/representatives", requirePermission("org.roles.manage"), ctrl.createRepresentative);
 
 router.get("/audit-logs", requirePermission("org.audit.view"), ctrl.listAuditLogs);

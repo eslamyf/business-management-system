@@ -1,24 +1,81 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
+import { ROLE_LABELS } from "../utils/permissions";
+
+const PERMISSION_LABELS_AR = {
+  "org.companies.view": "عرض الشركات",
+  "org.companies.manage": "إدارة الشركات",
+  "org.branches.view": "عرض الفروع",
+  "org.branches.manage": "إدارة الفروع",
+  "org.roles.view": "عرض المستخدمين والصلاحيات",
+  "org.roles.manage": "إدارة المستخدمين والصلاحيات",
+  "org.audit.view": "عرض سجل المراجعة",
+  "settings.company.manage": "تعديل إعدادات الشركة",
+  "accounting.coa.view": "عرض شجرة الحسابات",
+  "accounting.coa.manage": "إدارة شجرة الحسابات",
+  "accounting.journals.view": "عرض قيود اليومية",
+  "accounting.journals.create": "إنشاء قيود يومية",
+  "accounting.journals.post": "ترحيل قيود اليومية",
+  "accounting.journals.reverse": "عكس القيود",
+  "accounting.fiscal.view": "عرض الفترات المالية",
+  "accounting.fiscal.manage": "إقفال الفترات المالية",
+  "accounting.reports.view": "عرض التقارير المالية",
+  "accounting.integrity.run": "فحص سلامة الحسابات",
+  "treasury.vouchers.view": "عرض السندات والخزينة",
+  "treasury.vouchers.create": "إنشاء سندات قبض وصرف",
+  "treasury.vouchers.post": "ترحيل السندات",
+  "treasury.checks.manage": "إدارة الشيكات",
+  "treasury.reconciliation.manage": "التسوية البنكية",
+  "expenses.view": "عرض المصروفات",
+  "expenses.manage": "إدارة المصروفات",
+  "pos.use": "فتح ورديات ونقاط البيع (POS)",
+  "pos.reports.view": "تقارير الورديات والكاشير",
+  "sales.view": "عرض فواتير المبيعات",
+  "sales.manage": "إنشاء وتعديل المبيعات",
+  "sales.eta.submit": "الفاتورة الإلكترونية (ETA)",
+  "customers.view": "عرض العملاء",
+  "customers.manage": "إدارة بيانات العملاء",
+  "returns.view": "عرض المرتجعات",
+  "returns.manage": "تسجيل المرتجعات",
+  "purchases.view": "عرض المشتريات والموردين",
+  "purchases.manage": "إدارة المشتريات والموردين",
+  "inventory.view": "عرض الأصناف والمخزون",
+  "inventory.manage": "إدارة الجرد والتسويات المخزنية",
+  "hr.view": "عرض الموظفين",
+  "hr.payroll.manage": "إدارة الرواتب والتأمينات",
+  "assets.view": "عرض الأصول الثابتة",
+  "assets.manage": "إدارة الأصول والإهلاك",
+  "projects.view": "عرض المشاريع",
+  "projects.manage": "إدارة المشاريع والمستخلصات",
+  "crm.view": "عرض CRM",
+  "crm.manage": "إدارة CRM",
+  "portal.view": "بوابة العميل (عرض الحساب)",
+  "portal.orders.create": "بوابة العميل (طلب أوردر)",
+  "portal.returns.create": "بوابة العميل (طلب مرتجع)",
+};
 
 export default function MasterData() {
   const { language } = useLanguage();
   const ar = language === "ar";
   const toast = useToast();
-  const [tab, setTab] = useState("suppliers");
+
+  const [tab, setTab] = useState("users");
   const [suppliers, setSuppliers] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [representatives, setRepresentatives] = useState([]);
   const [users, setUsers] = useState([]);
+  const [customersList, setCustomersList] = useState([]);
   const [roles, setRoles] = useState([]);
   const [permissionCatalog, setPermissionCatalog] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({});
+  const [editingRole, setEditingRole] = useState(null);
+  const [savingRole, setSavingRole] = useState(false);
 
-  async function reload() {
+  const fetchMasterData = useCallback(async () => {
     const [supplierRes, employeeRes, representativeRes, userRes, roleRes] = await Promise.all([
       api.get("/purchasing/suppliers"),
       api.get("/hr/employees"),
@@ -26,25 +83,59 @@ export default function MasterData() {
       api.get("/org/users"),
       api.get("/org/roles"),
     ]);
-    setSuppliers(supplierRes.data || []);
-    setEmployees(employeeRes.data || []);
-    setRepresentatives(representativeRes.data || []);
-    setUsers(userRes.data?.users || []);
-    setRoles(roleRes.data?.roles || []);
-    setPermissionCatalog(roleRes.data?.permissionCatalog || []);
-  }
+    return {
+      suppliers: supplierRes.data || [],
+      employees: employeeRes.data || [],
+      representatives: representativeRes.data || [],
+      users: userRes.data?.users || [],
+      customers: userRes.data?.customers || [],
+      roles: roleRes.data?.roles || [],
+      permissionCatalog: roleRes.data?.permissionCatalog || [],
+    };
+  }, []);
+
+  const applyMasterData = useCallback((payload) => {
+    setSuppliers(payload.suppliers);
+    setEmployees(payload.employees);
+    setRepresentatives(payload.representatives);
+    setUsers(payload.users);
+    setCustomersList(payload.customers);
+    setRoles(payload.roles);
+    setPermissionCatalog(payload.permissionCatalog);
+  }, []);
+
+  const reload = useCallback(async () => {
+    const payload = await fetchMasterData();
+    applyMasterData(payload);
+  }, [applyMasterData, fetchMasterData]);
 
   useEffect(() => {
     let active = true;
-    reload().finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    fetchMasterData()
+      .then((payload) => {
+        if (active) applyMasterData(payload);
+      })
+      .catch((err) => {
+        if (active) toast.error(getLocalizedError(err, ar));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyMasterData, ar, fetchMasterData, toast]);
 
   async function submit(e) {
     e.preventDefault();
     try {
       if (tab === "suppliers") {
-        await api.post("/purchasing/suppliers", { code: form.code, nameAr: form.nameAr, phone: form.phone, email: form.email });
+        await api.post("/purchasing/suppliers", {
+          code: form.code,
+          nameAr: form.nameAr,
+          phone: form.phone,
+          email: form.email,
+        });
       } else if (tab === "employees") {
         await api.post("/hr/employees", {
           employeeCode: form.code,
@@ -54,15 +145,21 @@ export default function MasterData() {
           basicSalary: Number(form.basicSalary || 0),
         });
       } else if (tab === "representatives") {
-        await api.post("/org/representatives", { code: form.code, nameAr: form.nameAr, phone: form.phone, email: form.email });
+        await api.post("/org/representatives", {
+          code: form.code,
+          nameAr: form.nameAr,
+          phone: form.phone,
+          email: form.email,
+        });
       } else if (tab === "users") {
         await api.post("/org/users", {
           name: form.nameAr,
           email: form.email,
           password: form.password,
-          role: form.role || "staff",
+          role: form.role || "customer",
           roleId: form.roleId || null,
           representativeId: form.representativeId || null,
+          customerId: form.customerId || null,
         });
       }
       toast.success(ar ? "تم الحفظ بنجاح" : "Saved successfully");
@@ -73,105 +170,511 @@ export default function MasterData() {
     }
   }
 
-  const rows =
-    tab === "suppliers" ? suppliers :
-    tab === "employees" ? employees :
-    tab === "representatives" ? representatives : users;
+  async function handleQuickUserUpdate(userItem, patch) {
+    try {
+      await api.put(`/org/users/${userItem.id}`, patch);
+      toast.success(ar ? "تم تحديث صلاحيات المستخدم" : "User updated successfully");
+      await reload();
+    } catch (err) {
+      toast.error(getLocalizedError(err, ar));
+    }
+  }
 
-  if (loading) return <div className="fullpage-loader">{ar ? "جاري التحميل..." : "Loading..."}</div>;
+  function toggleRolePermission(perm) {
+    if (!editingRole) return;
+    setEditingRole((prev) => {
+      const current = new Set(prev.permissions || []);
+      if (current.has(perm)) current.delete(perm);
+      else current.add(perm);
+      return { ...prev, permissions: Array.from(current) };
+    });
+  }
+
+  async function saveRolePermissions() {
+    if (!editingRole) return;
+    setSavingRole(true);
+    try {
+      await api.put(`/org/roles/${editingRole.id}`, {
+        permissions: editingRole.permissions,
+      });
+      toast.success(ar ? "تم حفظ صلاحيات المجموعة بنجاح" : "Role permissions saved");
+      setEditingRole(null);
+      await reload();
+    } catch (err) {
+      toast.error(getLocalizedError(err, ar));
+    } finally {
+      setSavingRole(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="fullpage-loader">
+        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <span>{ar ? "جاري التحميل..." : "Loading..."}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="page-container" dir={ar ? "rtl" : "ltr"}>
-      <div className="page-header">
-        <h1 className="page-title">{ar ? "البيانات الأساسية والمستخدمون والصلاحيات" : "Master Data, Users & Permissions"}</h1>
+      <div className="page-heading">
+        <div>
+          <span className="dashboard-eyebrow">
+            {ar ? "إدارة النظام والبيانات الأساسية" : "ADMINISTRATION & MASTER DATA"}
+          </span>
+          <h1>
+            {ar
+              ? "المستخدمون والصلاحيات والبيانات الأساسية"
+              : "Users, Permissions & Master Data"}
+          </h1>
+          <p>
+            {ar
+              ? "تحكم كامل في صلاحيات كل مستخدم (أدمن، حسابات، كاشير، موظف، أو عميل بوابة خارجية)."
+              : "Manage users, work groups, granular permissions, representatives, suppliers, and employees."}
+          </p>
+        </div>
       </div>
+
       <div className="tabs-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
         {[
+          ["users", ar ? "المستخدمون والصلاحيات" : "Users & Permissions"],
+          ["representatives", ar ? "المناديب" : "Representatives"],
           ["suppliers", ar ? "الموردون" : "Suppliers"],
           ["employees", ar ? "الموظفون" : "Employees"],
-          ["representatives", ar ? "المناديب" : "Representatives"],
-          ["users", ar ? "مجموعات العمل والمستخدمون والصلاحيات" : "Teams, Users & Permissions"],
         ].map(([id, label]) => (
-          <button key={id} type="button" className={tab === id ? "primary-btn" : "secondary-btn"} onClick={() => { setTab(id); setForm({}); }}>
+          <button
+            key={id}
+            type="button"
+            className={tab === id ? "primary-btn" : "secondary-btn"}
+            onClick={() => {
+              setTab(id);
+              setForm({});
+            }}
+          >
             {label}
           </button>
         ))}
       </div>
 
-      {tab === "users" ? (
-        <section className="panel">
-          <h3>{ar ? "مجموعات العمل والأدوار" : "Work groups and roles"}</h3>
-          <div className="table-wrapper">
+      {tab === "users" && (
+        <>
+          {/* Work Groups & Granular Permissions Editor */}
+          <section className="panel" style={{ marginBottom: 18 }}>
+            <div className="panel-heading">
+              <div>
+                <h3>{ar ? "مجموعات العمل والصلاحيات التفصيلية" : "Work Groups & Granular Permissions"}</h3>
+                <p>
+                  {ar
+                    ? "اضغط «تعديل الصلاحيات» أمام أي مجموعة لتحديد الشاشات والعمليات المسموحة لها بدقة."
+                    : "Click 'Edit Permissions' on any work group to customize what they can access."}
+                </p>
+              </div>
+            </div>
+
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{ar ? "المجموعة / الدور" : "Work Group"}</th>
+                    <th>{ar ? "الكود" : "Code"}</th>
+                    <th>{ar ? "عدد الصلاحيات" : "Permissions"}</th>
+                    <th>{ar ? "إجراء" : "Action"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {roles.map((role) => (
+                    <tr key={role.id}>
+                      <td>
+                        <strong>{ar ? role.nameAr : role.nameEn}</strong>
+                      </td>
+                      <td>{role.code}</td>
+                      <td>
+                        {(role.permissions || []).includes("*")
+                          ? ar
+                            ? "كامل الصلاحيات (*)"
+                            : "Full Access (*)"
+                          : `${(role.permissions || []).length} ${ar ? "صلاحية" : "permissions"}`}
+                      </td>
+                      <td>
+                        {!(role.permissions || []).includes("*") && (
+                          <button
+                            type="button"
+                            className="pagination-btn"
+                            onClick={() => setEditingRole(role)}
+                          >
+                            <i className="fa-solid fa-sliders" aria-hidden="true" />
+                            <span>{ar ? "تعديل الصلاحيات" : "Edit Permissions"}</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {editingRole && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 16,
+                  borderRadius: 12,
+                  background: "#f8fafc",
+                  border: "1px solid #cbd5e1",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 12,
+                    flexWrap: "wrap",
+                    gap: 8,
+                  }}
+                >
+                  <strong>
+                    {ar
+                      ? `تخصيص صلاحيات مجموعة: ${editingRole.nameAr}`
+                      : `Customize Permissions: ${editingRole.nameEn}`}
+                  </strong>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      disabled={savingRole}
+                      onClick={saveRolePermissions}
+                    >
+                      {savingRole ? (ar ? "جاري الحفظ..." : "Saving...") : ar ? "حفظ الصلاحيات" : "Save"}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => setEditingRole(null)}
+                    >
+                      {ar ? "إلغاء" : "Cancel"}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+                    gap: 8,
+                  }}
+                >
+                  {permissionCatalog.map((perm) => {
+                    const checked = (editingRole.permissions || []).includes(perm);
+                    return (
+                      <label
+                        key={perm}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          padding: "8px 10px",
+                          background: checked ? "#ecfdf5" : "#fff",
+                          border: `1px solid ${checked ? "#10b981" : "#e2e8f0"}`,
+                          borderRadius: 8,
+                          cursor: "pointer",
+                          fontSize: 13,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleRolePermission(perm)}
+                        />
+                        <span>{ar ? PERMISSION_LABELS_AR[perm] || perm : perm}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Create User Form */}
+          <form
+            onSubmit={submit}
+            className="panel"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gap: 12,
+              marginBottom: 18,
+            }}
+          >
+            <label className="customer-form-group">
+              <span>{ar ? "الاسم بالكامل" : "Full Name"}</span>
+              <input
+                type="text"
+                value={form.nameAr || ""}
+                onChange={(e) => setForm((p) => ({ ...p, nameAr: e.target.value }))}
+                required
+              />
+            </label>
+
+            <label className="customer-form-group">
+              <span>{ar ? "البريد الإلكتروني" : "Email"}</span>
+              <input
+                type="email"
+                value={form.email || ""}
+                onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                required
+              />
+            </label>
+
+            <label className="customer-form-group">
+              <span>{ar ? "كلمة المرور" : "Password"}</span>
+              <input
+                type="password"
+                minLength={6}
+                value={form.password || ""}
+                onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+                required
+              />
+            </label>
+
+            <label className="customer-form-group">
+              <span>{ar ? "نوع الحساب / الصلاحية" : "Account Role"}</span>
+              <select
+                value={form.role || "customer"}
+                onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
+              >
+                <option value="customer">{ar ? "عميل (بوابة العميل فقط)" : "Customer (Portal Only)"}</option>
+                <option value="cashier">{ar ? "الكاشير (POS والمبيعات)" : "Cashier"}</option>
+                <option value="staff">{ar ? "موظف / مستخدم" : "Staff"}</option>
+                <option value="manager">{ar ? "الحسابات" : "Accounting / Manager"}</option>
+                <option value="admin">{ar ? "الإدارة (مدير النظام)" : "System Admin"}</option>
+              </select>
+            </label>
+
+            {form.role !== "customer" && (
+              <label className="customer-form-group">
+                <span>{ar ? "مجموعة العمل المخصصة (اختياري)" : "Custom Work Group"}</span>
+                <select
+                  value={form.roleId || ""}
+                  onChange={(e) => setForm((p) => ({ ...p, roleId: e.target.value }))}
+                >
+                  <option value="">{ar ? "الصلاحيات الافتراضية للدور" : "Role Default"}</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {ar ? r.nameAr : r.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {form.role !== "customer" ? (
+              <label className="customer-form-group">
+                <span>{ar ? "ربط بمندوب (للكاشير/المبيعات)" : "Linked Representative"}</span>
+                <select
+                  value={form.representativeId || ""}
+                  onChange={(e) => setForm((p) => ({ ...p, representativeId: e.target.value }))}
+                >
+                  <option value="">{ar ? "— بدون مندوب —" : "— None —"}</option>
+                  {representatives.map((rep) => (
+                    <option key={rep.id} value={rep.id}>
+                      {rep.nameAr}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className="customer-form-group">
+                <span>{ar ? "ربط بعميل حالي (أو إنشاء تلقائي)" : "Linked Customer"}</span>
+                <select
+                  value={form.customerId || ""}
+                  onChange={(e) => setForm((p) => ({ ...p, customerId: e.target.value }))}
+                >
+                  <option value="">{ar ? "إنشاء / ربط تلقائي بالإيميل" : "Auto-link by email"}</option>
+                  {customersList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.email})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>
+              <i className="fa-solid fa-user-plus" aria-hidden="true" />
+              <span>{ar ? "إضافة مستخدم" : "Add User"}</span>
+            </button>
+          </form>
+
+          {/* Users Table with Live Role & Active Status Controls */}
+          <div className="table-wrapper panel">
             <table className="data-table">
-              <thead><tr><th>{ar ? "المجموعة" : "Group"}</th><th>{ar ? "الصلاحيات" : "Permissions"}</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>{ar ? "الاسم" : "Name"}</th>
+                  <th>{ar ? "البريد الإلكتروني" : "Email"}</th>
+                  <th>{ar ? "نوع الحساب / الصلاحية" : "Role"}</th>
+                  <th>{ar ? "المندوب / العميل المرتبط" : "Linked Entity"}</th>
+                  <th>{ar ? "الحالة" : "Status"}</th>
+                </tr>
+              </thead>
               <tbody>
-                {roles.map((role) => <tr key={role.id}><td>{ar ? role.nameAr : role.nameEn}</td><td>{(role.permissions || []).length}</td></tr>)}
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td>
+                      <strong>{u.name}</strong>
+                    </td>
+                    <td>{u.email}</td>
+                    <td>
+                      <select
+                        className="form-input"
+                        value={u.role}
+                        onChange={(e) => handleQuickUserUpdate(u, { role: e.target.value })}
+                      >
+                        {Object.entries(ROLE_LABELS).map(([roleKey, labels]) => (
+                          <option key={roleKey} value={roleKey}>
+                            {ar ? labels.ar : labels.en}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      {u.role === "customer"
+                        ? u.customerId?.name || (ar ? "عميل مرتبط تلقائياً" : "Linked Customer")
+                        : u.representativeId?.nameAr || "—"}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`status-badge ${u.isActive ? "status-paid" : "status-pending"}`}
+                        style={{ border: "none", cursor: "pointer" }}
+                        onClick={() => handleQuickUserUpdate(u, { isActive: !u.isActive })}
+                      >
+                        {u.isActive ? (ar ? "نشط (إيقاف؟)" : "Active") : ar ? "موقوف (تفعيل؟)" : "Disabled"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-          <p>{ar ? "الصلاحيات المتاحة:" : "Available permissions:"} {(permissionCatalog || []).join("، ")}</p>
-        </section>
-      ) : null}
+        </>
+      )}
 
-      <form onSubmit={submit} className="panel" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 16 }}>
-        {(tab === "users"
-          ? ["nameAr", "email", "password", "role", "roleId", "representativeId"]
-          : tab === "employees"
-          ? ["code", "nameAr", "nationalId", "jobTitle", "basicSalary"]
-          : ["code", "nameAr", "phone", "email"]
-        ).map((field) => (
-          <label key={field} className="customer-form-group">
-            <span>{field}</span>
-            {field === "role" ? (
-              <select value={form.role || "staff"} onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}>
-                <option value="admin">الإدارة</option>
-                <option value="manager">الحسابات</option>
-                <option value="cashier">الكاشير</option>
-                <option value="staff">المستخدمون</option>
-              </select>
-            ) : (
+      {tab !== "users" && (
+        <>
+          <form
+            onSubmit={submit}
+            className="panel"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+              gap: 12,
+              marginBottom: 16,
+            }}
+          >
+            <label className="customer-form-group">
+              <span>{ar ? "الكود" : "Code"}</span>
               <input
-                type={field === "password" ? "password" : field === "email" ? "email" : field === "basicSalary" ? "number" : "text"}
-                value={form[field] || ""}
-                onChange={(e) => setForm((p) => ({ ...p, [field]: e.target.value }))}
-                required={["nameAr", "code", "nationalId", "email", "password"].includes(field)}
+                type="text"
+                value={form.code || ""}
+                onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
+                required
               />
-            )}
-          </label>
-        ))}
-        {tab === "users" && (
-          <>
-            <label className="customer-form-group"><span>{ar ? "مجموعة العمل" : "Role"}</span>
-              <select value={form.roleId || ""} onChange={(e) => setForm((p) => ({ ...p, roleId: e.target.value }))}>
-                <option value="">-</option>
-                {roles.map((role) => <option key={role.id} value={role.id}>{ar ? role.nameAr : role.nameEn}</option>)}
-              </select>
             </label>
-            <label className="customer-form-group"><span>{ar ? "المندوب" : "Representative"}</span>
-              <select value={form.representativeId || ""} onChange={(e) => setForm((p) => ({ ...p, representativeId: e.target.value }))}>
-                <option value="">-</option>
-                {representatives.map((item) => <option key={item.id} value={item.id}>{item.nameAr}</option>)}
-              </select>
-            </label>
-          </>
-        )}
-        <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>{ar ? "إضافة" : "Add"}</button>
-      </form>
 
-      <div className="table-wrapper panel">
-        <table className="data-table">
-          <thead><tr><th>{ar ? "الكود" : "Code"}</th><th>{ar ? "الاسم" : "Name"}</th><th>{ar ? "تفاصيل" : "Details"}</th></tr></thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.code || row.employeeCode || "-"}</td>
-                <td>{row.nameAr || row.name || "-"}</td>
-                <td>{row.email || row.phone || row.jobTitle || row.role || "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            <label className="customer-form-group">
+              <span>{ar ? "الاسم" : "Name"}</span>
+              <input
+                type="text"
+                value={form.nameAr || ""}
+                onChange={(e) => setForm((p) => ({ ...p, nameAr: e.target.value }))}
+                required
+              />
+            </label>
+
+            {tab === "employees" ? (
+              <>
+                <label className="customer-form-group">
+                  <span>{ar ? "الرقم القومي (14 رقم)" : "National ID"}</span>
+                  <input
+                    type="text"
+                    value={form.nationalId || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, nationalId: e.target.value }))}
+                    required
+                  />
+                </label>
+                <label className="customer-form-group">
+                  <span>{ar ? "المسمى الوظيفي" : "Job Title"}</span>
+                  <input
+                    type="text"
+                    value={form.jobTitle || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, jobTitle: e.target.value }))}
+                  />
+                </label>
+                <label className="customer-form-group">
+                  <span>{ar ? "الراتب الأساسي" : "Basic Salary"}</span>
+                  <input
+                    type="number"
+                    value={form.basicSalary || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, basicSalary: e.target.value }))}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="customer-form-group">
+                  <span>{ar ? "رقم الهاتف" : "Phone"}</span>
+                  <input
+                    type="text"
+                    value={form.phone || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+                  />
+                </label>
+                <label className="customer-form-group">
+                  <span>{ar ? "البريد الإلكتروني" : "Email"}</span>
+                  <input
+                    type="email"
+                    value={form.email || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                  />
+                </label>
+              </>
+            )}
+
+            <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>
+              {ar ? "إضافة" : "Add"}
+            </button>
+          </form>
+
+          <div className="table-wrapper panel">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{ar ? "الكود" : "Code"}</th>
+                  <th>{ar ? "الاسم" : "Name"}</th>
+                  <th>{ar ? "التفاصيل" : "Details"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(tab === "suppliers"
+                  ? suppliers
+                  : tab === "employees"
+                    ? employees
+                    : representatives
+                ).map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.code || row.employeeCode || "-"}</td>
+                    <td>{row.nameAr || row.name || "-"}</td>
+                    <td>{row.phone || row.email || row.jobTitle || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -4,20 +4,99 @@ import API from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
-
-const ROLE_LABELS = {
-  admin: { ar: "مدير النظام", en: "System Admin" },
-  manager: { ar: "مدير", en: "Manager" },
-  staff: { ar: "موظف", en: "Staff" },
-};
+import { getDefaultRouteForUser, hasUserPermission, ROLE_LABELS } from "../utils/permissions";
 
 const ROUTE_META = {
+  "/customer-portal": {
+    ar: "بوابة العميل",
+    en: "Customer Portal",
+    groupAr: "حسابي الشخصي",
+    groupEn: "My Account",
+    icon: "fa-solid fa-store",
+  },
   "/dashboard": {
     ar: "لوحة التحكم",
     en: "Dashboard",
     groupAr: null,
     groupEn: null,
     icon: "fa-solid fa-table-cells-large",
+  },
+  "/pos-workspace": {
+    ar: "نقاط البيع والورديات والتقارير",
+    en: "POS, Shifts & Reports",
+    groupAr: "المبيعات",
+    groupEn: "Sales",
+    icon: "fa-solid fa-cash-register",
+  },
+  "/master-data": {
+    ar: "البيانات والمستخدمون والصلاحيات",
+    en: "Master Data, Users & Permissions",
+    groupAr: "إدارة النظام",
+    groupEn: "Administration",
+    icon: "fa-solid fa-address-card",
+  },
+  "/general-ledger": {
+    ar: "المحاسبة العامة",
+    en: "General Ledger",
+    groupAr: "المالية والمحاسبة",
+    groupEn: "Finance",
+    icon: "fa-solid fa-scale-balanced",
+  },
+  "/treasury": {
+    ar: "الصندوق والبنوك والسندات",
+    en: "Cash, Banks & Vouchers",
+    groupAr: "المالية والمحاسبة",
+    groupEn: "Finance",
+    icon: "fa-solid fa-vault",
+  },
+  "/tax-eta": {
+    ar: "الضرائب والفاتورة الإلكترونية",
+    en: "Taxes & ETA",
+    groupAr: "المالية والمحاسبة",
+    groupEn: "Finance",
+    icon: "fa-solid fa-stamp",
+  },
+  "/reports": {
+    ar: "التقارير المالية",
+    en: "Financial Reports",
+    groupAr: "المالية والمحاسبة",
+    groupEn: "Finance",
+    icon: "fa-solid fa-chart-pie",
+  },
+  "/sales-erp": {
+    ar: "المبيعات الضريبية و POS",
+    en: "Tax Sales & POS",
+    groupAr: "المبيعات",
+    groupEn: "Sales",
+    icon: "fa-solid fa-file-invoice",
+  },
+  "/purchasing-erp": {
+    ar: "الموردون والاعتمادات",
+    en: "Suppliers & LCs",
+    groupAr: "المشتريات",
+    groupEn: "Purchasing",
+    icon: "fa-solid fa-truck-field",
+  },
+  "/hr-payroll": {
+    ar: "الموارد البشرية والرواتب",
+    en: "HR & Payroll",
+    groupAr: "الموارد البشرية",
+    groupEn: "HR",
+    icon: "fa-solid fa-people-group",
+  },
+  "/assets-projects": {
+    ar: "الأصول والمشاريع",
+    en: "Assets & Projects",
+    groupAr: "الأصول والمشاريع",
+    groupEn: "Assets",
+    icon: "fa-solid fa-building-shield",
+  },
+  "/crm-erp": {
+    ar: "مؤشرات ERP و CRM",
+    en: "ERP KPIs & CRM",
+    groupAr: "الرئيسية",
+    groupEn: "Overview",
+    icon: "fa-solid fa-handshake",
   },
   "/customers": {
     ar: "العملاء",
@@ -185,6 +264,10 @@ function Navbar({ onToggleSidebar }) {
 
   const roleLabel = ROLE_LABELS[user?.role]?.[isArabic ? "ar" : "en"] || user?.role || "";
   const initials = (user?.name || "U").trim().charAt(0).toUpperCase();
+  const isCustomer = user?.role === "customer";
+  const canManageCompanySettings = hasUserPermission(user, "settings.company.manage");
+  const homeRoute = getDefaultRouteForUser(user);
+  const profileTargetRoute = isCustomer ? "/customer-portal?tab=profile" : "/settings";
 
   return (
     <header className="top-navbar" ref={navRef}>
@@ -205,7 +288,7 @@ function Navbar({ onToggleSidebar }) {
           </div>
 
           <nav className="erp-breadcrumb-trail" aria-label="Breadcrumb">
-            <Link to="/dashboard">{isArabic ? "الرئيسية" : "Home"}</Link>
+            <Link to={homeRoute}>{isArabic ? "الرئيسية" : "Home"}</Link>
             {currentMeta.groupAr && (
               <>
                 <span>/</span>
@@ -237,9 +320,13 @@ function Navbar({ onToggleSidebar }) {
               onFocus={() => query.trim() && setSearchOpen(true)}
               aria-label={isArabic ? "بحث عام" : "Global search"}
               placeholder={
-                isArabic
-                  ? "دوّر بسرعة (عملاء، أصناف، فواتير)..."
-                  : "Quick search (customers, items, invoices)..."
+                isCustomer
+                  ? isArabic
+                    ? "ابحث في الأصناف أو فواتيرك..."
+                    : "Search catalog items or your invoices..."
+                  : isArabic
+                    ? "دوّر بسرعة (عملاء، أصناف، فواتير)..."
+                    : "Quick search (customers, items, invoices)..."
               }
             />
             {query && (
@@ -293,11 +380,19 @@ function Navbar({ onToggleSidebar }) {
         <button
           type="button"
           className="erp-icon-btn"
-          onClick={() => navigate("/settings")}
-          title={isArabic ? "الإعدادات" : "Settings"}
-          aria-label={isArabic ? "الإعدادات" : "Settings"}
+          onClick={() => navigate(profileTargetRoute)}
+          title={
+            canManageCompanySettings
+              ? isArabic ? "الإعدادات" : "Settings"
+              : isArabic ? "بياناتي والأمان" : "Profile & Security"
+          }
+          aria-label={
+            canManageCompanySettings
+              ? isArabic ? "الإعدادات" : "Settings"
+              : isArabic ? "بياناتي والأمان" : "Profile & Security"
+          }
         >
-          <i className="fa-solid fa-gear" aria-hidden="true" />
+          <i className={`fa-solid ${canManageCompanySettings ? "fa-gear" : "fa-user-gear"}`} aria-hidden="true" />
         </button>
 
         <div className="nav-dropdown-anchor">
@@ -375,11 +470,15 @@ function Navbar({ onToggleSidebar }) {
                 className="nav-dropdown-item"
                 onClick={() => {
                   setProfileOpen(false);
-                  navigate("/settings");
+                  navigate(profileTargetRoute);
                 }}
               >
-                <i className="fa-solid fa-gear" aria-hidden="true" />
-                <span>{isArabic ? "الإعدادات والملف الشخصي" : "Settings & Profile"}</span>
+                <i className={`fa-solid ${canManageCompanySettings ? "fa-gear" : "fa-user-shield"}`} aria-hidden="true" />
+                <span>
+                  {canManageCompanySettings
+                    ? isArabic ? "الإعدادات والملف الشخصي" : "Settings & Profile"
+                    : isArabic ? "بياناتي والأمان" : "Profile & Security"}
+                </span>
               </button>
               <button
                 type="button"
