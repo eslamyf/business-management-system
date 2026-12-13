@@ -3,6 +3,7 @@ const Warehouse = require("../models/Warehouse");
 const StockBalance = require("../models/StockBalance");
 const StockTransfer = require("../models/StockTransfer");
 const SalesInvoice = require("../models/SalesInvoice");
+const PosShift = require("../models/PosShift");
 const AppError = require("../errors/AppError");
 const { resolveCompanyId } = require("./orgController");
 const { ensureErpFoundation } = require("../seed/erpSeed");
@@ -117,6 +118,116 @@ async function receiveTransferHandler(req, res, next) {
   }
 }
 
+async function listPosShifts(req, res, next) {
+    try {
+      const companyId = await resolveCompanyId(req);
+      const filter = { companyId };
+      if (req.query.status) filter.status = String(req.query.status).toUpperCase();
+      if (req.query.fromDate) filter.shiftDate = { ...(filter.shiftDate || {}), $gte: req.query.fromDate };
+      if (req.query.toDate) filter.shiftDate = { ...(filter.shiftDate || {}), $lte: req.query.toDate };
+      const items = await PosShift.find(filter).populate("cashierId", "name email").sort({ shiftDate: -1, createdAt: -1 });
+      res.json(items);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async function openPosShift(req, res, next) {
+    try {
+      const companyId = await resolveCompanyId(req);
+      const branchId = await resolveBranchId(req, companyId);
+      if (req.user.role !== "cashier" && req.user.role !== "staff") {
+        throw new AppError("Only a cashier user can open a POS shift", 403, "CASHIER_REQUIRED");
+      }
+      if (!req.user.representativeId) {
+        throw new AppError("Cashier must be linked to a representative", 400, "REPRESENTATIVE_REQUIRED");
+      }
+
+      const openShift = await PosShift.findOne({
+        companyId,
+        branchId,
+        cashierId: req.user._id,
+        status: "OPEN",
+      });
+      if (openShift) throw new AppError("This cashier already has an open shift", 409, "SHIFT_ALREADY_OPEN");
+
+      const shift = await PosShift.create({
+        companyId,
+        branchId,
+        name: req.body.name,
+        shiftDate: req.body.shiftDate || new Date().toISOString().slice(0, 10),
+        cashierId: req.user._id,
+        cashierName: req.user.name,
+        representativeId: req.user.representativeId,
+        openingCash: Number(req.body.openingCash || 0),
+        status: "OPEN",
+      });
+      res.status(201).json(shift);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async function closePosShift(req, res, next) {
+    try {
+      const shift = await PosShift.findById(req.params.id);
+      if (!shift) throw new AppError("Shift not found", 404, "SHIFT_NOT_FOUND");
+      if (String(shift.cashierId) !== String(req.user._id)) {
+        throw new AppError("Only the cashier who opened this shift can close it", 403, "FORBIDDEN");
+      }
+      if (shift.status === "CLOSED") throw new AppError("Shift is already closed", 409, "SHIFT_CLOSED");
+      shift.status = "CLOSED";
+      shift.closingCash = Number(req.body.closingCash || 0);
+      shift.closedAt = new Date();
+      await shift.save();
+      res.json(shift);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async function adjustStockHandler(req, res, next) {
+    try {
+      const companyId = await resolveCompanyId(req);
+      const branchId = await resolveBranchId(req, companyId);
+      let warehouseId = req.body.warehouseId;
+      if (!warehouseId) {
+        const def = await inventoryService.ensureDefaultWarehouse(companyId, branchId);
+        warehouseId = def._id;
+      }
+
+      const mode = req.body.mode === "OUT" ? "OUT" : "IN";
+      const quantity = Number(req.body.quantity);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        throw new AppError("Quantity must be greater than zero", 400, "INVALID_QUANTITY");
+      }
+
+      const result =
+        mode === "OUT"
+          ? await inventoryService.issueStock({
+              companyId,
+              warehouseId,
+              productId: req.body.productId,
+              quantity,
+              reason: req.body.reason || "Stock adjustment",
+              user: req.user,
+            })
+          : await inventoryService.receiveStock({
+              companyId,
+              warehouseId,
+              productId: req.body.productId,
+              quantity,
+              unitCost: Number(req.body.unitCost || 0),
+              reason: req.body.reason || "Stock adjustment",
+              user: req.user,
+            });
+
+      res.status(201).json({ mode, result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
 // ==================== SALES DOCUMENTS ====================
 
 async function listSalesDocuments(req, res, next) {
@@ -212,9 +323,13 @@ module.exports = {
   createWarehouse,
   listStockBalances,
   receiveStockHandler,
+  adjustStockHandler,
   listTransfers,
   createTransferHandler,
   receiveTransferHandler,
+  listPosShifts,
+  openPosShift,
+  closePosShift,
   listSalesDocuments,
   getSalesDocumentById,
   createSalesDocumentHandler,

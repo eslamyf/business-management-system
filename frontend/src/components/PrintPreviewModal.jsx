@@ -72,7 +72,7 @@ export default function PrintPreviewModal({ documentData, onClose }) {
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
-    @page { size: A4 portrait; margin: 12mm; }
+    @page { size: auto; margin: 12mm; }
     body {
       margin: 0;
       font-family: "Cairo", Tahoma, Arial, sans-serif;

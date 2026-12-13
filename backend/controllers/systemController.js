@@ -29,17 +29,18 @@ async function getBootstrap(req, res, next) {
       transactions,
       settings,
     ] = await Promise.all([
-      Customer.find().sort({ createdAt: -1 }),
-      Product.find().sort({ createdAt: -1 }),
-      Sale.find().sort({ createdAt: -1 }),
-      Purchase.find().sort({ createdAt: -1 }),
-      ReturnModel.find().sort({ createdAt: -1 }),
-      StockMovement.find().sort({ date: -1, createdAt: -1 }),
-      Expense.find().sort({ date: -1, createdAt: -1 }),
-      Transaction.find().sort({ createdAt: -1 }),
+      Customer.find().sort({ createdAt: -1 }).lean().limit(500),
+      Product.find().sort({ createdAt: -1 }).lean().limit(1000),
+      Sale.find().select("-attachments").sort({ createdAt: -1 }).lean().limit(500),
+      Purchase.find().sort({ createdAt: -1 }).lean().limit(500),
+      ReturnModel.find().sort({ createdAt: -1 }).lean().limit(500),
+      StockMovement.find().sort({ date: -1, createdAt: -1 }).lean().limit(1000),
+      Expense.find().sort({ date: -1, createdAt: -1 }).lean().limit(500),
+      Transaction.find().sort({ createdAt: -1 }).lean().limit(1000),
       getOrCreateSettings(),
     ]);
 
+    res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
     return res.json({
       customers,
       products,

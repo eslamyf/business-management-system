@@ -149,6 +149,20 @@ const salesInvoiceSchema = new mongoose.Schema(
     amountInWordsAr: { type: String, trim: true, default: "" },
     amountInWordsEn: { type: String, trim: true, default: "" },
     notes: { type: String, trim: true, default: "" },
+    shiftId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "PosShift",
+      default: null,
+      index: true,
+    },
+    attachments: [
+      {
+        name: { type: String, trim: true, default: "" },
+        mimeType: { type: String, trim: true, default: "" },
+        size: { type: Number, default: 0 },
+        data: { type: String, default: "" },
+      },
+    ],
     status: {
       type: String,
       enum: ["DRAFT", "POSTED", "PARTIALLY_PAID", "PAID", "CONVERTED", "CANCELLED"],

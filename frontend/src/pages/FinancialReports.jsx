@@ -87,7 +87,9 @@ export default function FinancialReports() {
     return () => {
       active = false;
     };
-  }, [isArabic, loadStatements, toast]);
+    // Load this page once; refreshes are handled explicitly by the user.
+    // eslint-disable-next-line react-hooks/exhaustive-hooks-deps
+  }, []);
 
   const exportStatementRows = (statement?.rows || []).map((r) => ({
     [isArabic ? "رقم القيد" : "Entry #"]: r.entryNumber,

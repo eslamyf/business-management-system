@@ -52,6 +52,14 @@ const saleSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    attachments: [
+      {
+        name: { type: String, trim: true, default: "" },
+        mimeType: { type: String, trim: true, default: "" },
+        size: { type: Number, default: 0 },
+        data: { type: String, default: "" },
+      },
+    ],
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

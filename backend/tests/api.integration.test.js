@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
 const { connectDB, disconnectDB } = require("../config/db");
 const createApp = require("../app");
+const User = require("../models/User");
+const PasswordReset = require("../models/PasswordReset");
+const { signToken } = require("../middleware/auth");
 
 const TEST_DB_URI = "mongodb://127.0.0.1:27017/mizan_test";
 
@@ -63,22 +66,55 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
     assert.equal(res.status, 401);
   });
 
-  it("registers first user as admin and second user as staff, and enforces RBAC", async () => {
-    const regAdmin = await api("/api/auth/register", {
-      method: "POST",
-      body: { name: "Admin User", email: "admin@test.com", password: "Password123" },
-    });
-    assert.equal(regAdmin.status, 201);
-    assert.equal(regAdmin.data.user.role, "admin");
-    adminToken = regAdmin.data.token;
-
+  it("keeps public registrations as staff and enforces RBAC", async () => {
     const regStaff = await api("/api/auth/register", {
       method: "POST",
-      body: { name: "Staff User", email: "staff@test.com", password: "Password123" },
+      body: {
+        name: "Staff User",
+        email: "staff@test.com",
+        password: "Password123",
+        role: "admin",
+        customPermissions: ["*"],
+      },
     });
     assert.equal(regStaff.status, 201);
     assert.equal(regStaff.data.user.role, "staff");
+    assert.deepEqual(regStaff.data.user.customPermissions, []);
     staffToken = regStaff.data.token;
+
+    const originalMailUser = process.env.GMAIL_USER;
+    const originalMailPassword = process.env.GMAIL_APP_PASSWORD;
+    delete process.env.GMAIL_USER;
+    delete process.env.GMAIL_APP_PASSWORD;
+    try {
+      const recovery = await api("/api/auth/forgot-password", {
+        method: "POST",
+        body: { email: "staff@test.com" },
+      });
+      assert.equal(recovery.status, 503);
+      assert.equal(recovery.data.code, "EMAIL_NOT_CONFIGURED");
+      assert.equal(await PasswordReset.countDocuments({ email: "staff@test.com" }), 0);
+    } finally {
+      if (originalMailUser === undefined) delete process.env.GMAIL_USER;
+      else process.env.GMAIL_USER = originalMailUser;
+      if (originalMailPassword === undefined) delete process.env.GMAIL_APP_PASSWORD;
+      else process.env.GMAIL_APP_PASSWORD = originalMailPassword;
+    }
+
+    const secondRegistration = await api("/api/auth/register", {
+      method: "POST",
+      body: { name: "Second User", email: "second@test.com", password: "Password123" },
+    });
+    assert.equal(secondRegistration.status, 201);
+    assert.equal(secondRegistration.data.user.role, "staff");
+
+    const admin = await User.create({
+      name: "Admin User",
+      email: "admin@test.com",
+      password: "Password123",
+      role: "admin",
+    });
+    adminToken = signToken(admin);
 
     // Staff cannot update company settings (403)
     const forbiddenSettings = await api("/api/settings", {

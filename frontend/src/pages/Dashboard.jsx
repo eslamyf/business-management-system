@@ -246,7 +246,7 @@ export default function Dashboard() {
       },
       {
         id: "paid-sales",
-        label: ar ? "فواتير بيع خالصة" : "Collected Invoices",
+        label: ar ? "فواتير بيع نقدية" : "Cash Sales",
         value: analytics.paidSalesCount.toLocaleString(),
         icon: "fa-solid fa-circle-check",
         route: "/sales",

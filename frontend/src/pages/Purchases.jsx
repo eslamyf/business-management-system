@@ -211,7 +211,7 @@ function Purchases() {
       titleEn: "Purchase Invoice",
       number: docNum,
       date: purchase.date || today,
-      statusLabel: purchase.status === "Paid" ? (ar ? "خالصة" : "Paid") : (ar ? "آجلة" : "Pending"),
+      statusLabel: purchase.status === "Paid" ? (ar ? "نقدي" : "Cash") : (ar ? "آجلة" : "Pending"),
       partyLabelAr: "المورد",
       partyLabelEn: "Supplier",
       partyName: purchase.supplier || "—",
@@ -333,7 +333,7 @@ function Purchases() {
           <h1>{ar ? "فواتير الشراء" : "Purchase Invoices"}</h1>
           <p>
             {ar
-              ? "سجّل فواتير الموردين، حدّث المخزن تلقائي، واطبع أي فاتورة A4."
+              ? "سجّل فواتير الموردين، حدّث المخزن تلقائي، واطبعها بجميع المقاسات."
               : "Record supplier invoices, auto-update stock, and print A4 purchase slips."}
           </p>
         </div>
@@ -351,7 +351,7 @@ function Purchases() {
       {/* 4-Column Breakdown Strip */}
       <section className="erp-summary-strip">
         <div className="erp-summary-box">
-          <span className="erp-summary-title">{ar ? "فواتير خالصة" : "Paid Invoices"}</span>
+          <span className="erp-summary-title">{ar ? "فواتير نقدية" : "Cash Invoices"}</span>
           <strong className="erp-summary-count">{breakdown.paid.count}</strong>
           <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
           <strong className="erp-summary-value">{money(breakdown.paid.sum)}</strong>
@@ -406,7 +406,7 @@ function Purchases() {
             }}
           >
             <option value="ALL">{ar ? "الكل" : "All Statuses"}</option>
-            <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+            <option value="Paid">{ar ? "نقدي" : "Cash"}</option>
             <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
           </select>
         </div>
@@ -508,7 +508,7 @@ function Purchases() {
                         }`}
                       >
                         {purchase.status === "Paid"
-                          ? ar ? "خالصة" : "Paid"
+                          ? ar ? "نقدي" : "Cash"
                           : ar ? "آجلة" : "Pending"}
                       </span>
                     </td>
@@ -768,7 +768,7 @@ function Purchases() {
                   value={formData.status}
                   onChange={handleChange}
                 >
-                  <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+                  <option value="Paid">{ar ? "نقدي" : "Cash"}</option>
                   <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
                 </select>
               </div>

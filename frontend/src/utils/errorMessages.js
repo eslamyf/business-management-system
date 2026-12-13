@@ -21,6 +21,9 @@ const CODE_MESSAGES_AR = {
   FISCAL_YEAR_CLOSED: "السنة المالية مغلقة ولا تسمح بالترحيل.",
   FISCAL_YEAR_NOT_FOUND: "لا توجد سنة مالية تغطي هذا التاريخ.",
   NOT_FOUND: "المورد المطلوب غير موجود.",
+  ACCOUNT_NOT_FOUND: "لا يوجد حساب مسجل بهذا البريد الإلكتروني.",
+  INVALID_OTP: "رمز الاستعادة غير صالح أو انتهت مدة صلاحيته.",
+  EMAIL_NOT_CONFIGURED: "خدمة البريد غير مهيأة لإرسال رمز الاستعادة. يُرجى ضبط GMAIL_USER وGMAIL_APP_PASSWORD على الخادم.",
 };
 
 const MESSAGE_MAP_AR = {

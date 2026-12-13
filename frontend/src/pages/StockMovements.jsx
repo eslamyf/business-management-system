@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
 import ExportMenu from "../components/ExportMenu";
+import api from "../api/axios";
+import { useToast } from "../context/toastContext";
 
 function getAdjustmentDifference(movement) {
   return Number(movement.stockAfter || 0) - Number(movement.stockBefore || 0);
@@ -10,13 +12,16 @@ function getAdjustmentDifference(movement) {
 export default function StockMovements() {
   const { language } = useLanguage();
   const ar = language === "ar";
-  const { stockMovements = [] } = useData();
+  const { stockMovements = [], products = [] } = useData();
+  const toast = useToast();
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [productFilter, setProductFilter] = useState("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [showAdjustment, setShowAdjustment] = useState(false);
+  const [adjustment, setAdjustment] = useState({ mode: "IN", productId: "", quantity: "", unitCost: "", reason: "" });
 
   const uniqueProducts = useMemo(() => {
     const productsMap = new Map();
@@ -150,6 +155,25 @@ export default function StockMovements() {
     setEndDate("");
   }
 
+  async function submitAdjustment(e) {
+    e.preventDefault();
+    try {
+      await api.post("/erp-sales/stock-adjust", {
+        mode: adjustment.mode,
+        productId: adjustment.productId,
+        quantity: Number(adjustment.quantity),
+        unitCost: Number(adjustment.unitCost || 0),
+        reason: adjustment.reason,
+      });
+      toast.success(ar ? "تم تنفيذ سند التسوية وتحديث تكلفة الصنف" : "Adjustment completed and item cost updated");
+      setShowAdjustment(false);
+      setAdjustment({ mode: "IN", productId: "", quantity: "", unitCost: "", reason: "" });
+      window.location.reload();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || (ar ? "تعذر تنفيذ التسوية" : "Failed to adjust stock"));
+    }
+  }
+
   const exportRows = useMemo(
     () =>
       filteredMovements.map((movement) => ({
@@ -189,7 +213,32 @@ export default function StockMovements() {
               : "Track stock entries, exits, and quantity adjustments."}
           </p>
         </div>
+        <button type="button" className="primary-btn" onClick={() => setShowAdjustment(true)}>
+          {ar ? "محضر جرد / سند تسوية" : "Stock Count / Adjustment"}
+        </button>
       </div>
+
+      {showAdjustment && (
+        <form className="panel" onSubmit={submitAdjustment} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 16 }}>
+          <label>{ar ? "نوع السند" : "Adjustment Type"}
+            <select value={adjustment.mode} onChange={(e) => setAdjustment((p) => ({ ...p, mode: e.target.value }))}>
+              <option value="IN">{ar ? "سند تسوية بالإضافة" : "Adjustment - Add"}</option>
+              <option value="OUT">{ar ? "سند تسوية بالخصم" : "Adjustment - Deduct"}</option>
+            </select>
+          </label>
+          <label>{ar ? "الصنف" : "Item"}
+            <select value={adjustment.productId} onChange={(e) => setAdjustment((p) => ({ ...p, productId: e.target.value }))} required>
+              <option value="">-</option>
+              {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+            </select>
+          </label>
+          <label>{ar ? "الكمية" : "Quantity"}<input type="number" min="1" step="1" value={adjustment.quantity} onChange={(e) => setAdjustment((p) => ({ ...p, quantity: e.target.value }))} required /></label>
+          {adjustment.mode === "IN" && <label>{ar ? "تكلفة الوحدة" : "Unit Cost"}<input type="number" min="0" step="0.01" value={adjustment.unitCost} onChange={(e) => setAdjustment((p) => ({ ...p, unitCost: e.target.value }))} /></label>}
+          <label>{ar ? "السبب" : "Reason"}<input value={adjustment.reason} onChange={(e) => setAdjustment((p) => ({ ...p, reason: e.target.value }))} /></label>
+          <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>{ar ? "اعتماد" : "Post"}</button>
+          <button type="button" className="secondary-btn" style={{ alignSelf: "end" }} onClick={() => setShowAdjustment(false)}>{ar ? "إلغاء" : "Cancel"}</button>
+        </form>
+      )}
 
       <div className="purchases-stats">
         <div className="stat-card purchases-stat-card">

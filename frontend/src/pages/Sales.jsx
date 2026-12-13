@@ -16,6 +16,7 @@ const INITIAL_FORM = {
   productId: "",
   quantity: "1",
   status: "Paid",
+  attachments: [],
 };
 
 export default function Sales() {
@@ -38,6 +39,7 @@ export default function Sales() {
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
 
   const selectedProduct = useMemo(
     () => products.find((p) => String(p.id) === String(formData.productId)),
@@ -128,6 +130,30 @@ export default function Sales() {
     setFormData((current) => ({ ...current, [name]: value }));
   }
 
+  async function handleAttachments(e) {
+    const files = Array.from(e.target.files || []).slice(0, 5);
+    setAttachmentBusy(true);
+    try {
+      const attachments = [];
+      for (const file of files) {
+        if (!["image/jpeg", "image/png", "application/pdf"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+          showToast(ar ? "يسمح بـ JPEG و JPG و PNG و PDF بحد أقصى 5 ميجا" : "Only JPEG, JPG, PNG and PDF up to 5 MB", "error");
+          continue;
+        }
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        attachments.push({ name: file.name, mimeType: file.type, size: file.size, data });
+      }
+      setFormData((current) => ({ ...current, attachments }));
+    } finally {
+      setAttachmentBusy(false);
+    }
+  }
+
   const resetForm = useCallback(() => {
     setFormData(INITIAL_FORM);
     setEditingSale(null);
@@ -171,7 +197,7 @@ export default function Sales() {
       titleEn: "Sales Invoice",
       number: docNum,
       date: sale.date || today,
-      statusLabel: sale.status === "Paid" ? (ar ? "خالصة" : "Paid") : (ar ? "آجلة" : "Pending"),
+      statusLabel: sale.status === "Paid" ? (ar ? "نقدي" : "Cash") : (ar ? "آجلة" : "Pending"),
       partyLabelAr: "العميل",
       partyLabelEn: "Customer",
       partyName: sale.customer || customer?.name || "—",
@@ -263,6 +289,7 @@ export default function Sales() {
         productId: formData.productId,
         quantity,
         status: formData.status,
+        attachments: formData.attachments,
       };
 
       if (editingSale) {
@@ -291,7 +318,7 @@ export default function Sales() {
           <h1>{ar ? "فواتير البيع" : "Sales Invoices"}</h1>
           <p>
             {ar
-              ? "تابع فواتير العملاء وحالات التحصيل واطبع أي فاتورة A4 بسهولة."
+              ? "تابع فواتير العملاء وحالات التحصيل واطبعها بجميع المقاسات."
               : "Issue and track customer invoices, payment status, and A4 print previews."}
           </p>
         </div>
@@ -309,7 +336,7 @@ export default function Sales() {
       {/* 4-Column Breakdown Strip */}
       <section className="erp-summary-strip">
         <div className="erp-summary-box">
-          <span className="erp-summary-title">{ar ? "فواتير خالصة" : "Paid Invoices"}</span>
+          <span className="erp-summary-title">{ar ? "فواتير نقدية" : "Cash Invoices"}</span>
           <strong className="erp-summary-count">{breakdown.paid.count}</strong>
           <span className="erp-summary-sub">{ar ? "بإجمالي" : "Total Value"}</span>
           <strong className="erp-summary-value">{money(breakdown.paid.sum)}</strong>
@@ -364,7 +391,7 @@ export default function Sales() {
             }}
           >
             <option value="ALL">{ar ? "الكل" : "All Statuses"}</option>
-            <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+            <option value="Paid">{ar ? "نقدي" : "Cash"}</option>
             <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
           </select>
         </div>
@@ -466,7 +493,7 @@ export default function Sales() {
                         }
                       >
                         {sale.status === "Paid"
-                          ? ar ? "خالصة" : "Paid"
+                          ? ar ? "نقدي" : "Cash"
                           : ar ? "آجلة" : "Pending"}
                       </span>
                     </td>
@@ -652,7 +679,7 @@ export default function Sales() {
                   value={formData.status}
                   onChange={handleChange}
                 >
-                  <option value="Paid">{ar ? "خالصة" : "Paid"}</option>
+                  <option value="Paid">{ar ? "نقدي" : "Cash"}</option>
                   <option value="Pending">{ar ? "آجلة" : "Pending"}</option>
                 </select>
               </div>
@@ -662,6 +689,12 @@ export default function Sales() {
                 <div>
                   <strong>{money(totalAmount)}</strong>
                 </div>
+              </div>
+
+              <div className="sales-form-group">
+                <label>{ar ? "المرفقات (JPEG / JPG / PNG / PDF)" : "Attachments (JPEG / JPG / PNG / PDF)"}</label>
+                <input type="file" accept=".jpeg,.jpg,.png,.pdf" multiple onChange={handleAttachments} disabled={attachmentBusy} />
+                <small>{ar ? "حد أقصى 5 ميجا لكل ملف" : "Maximum 5 MB per file"}</small>
               </div>
 
               <div className="sales-modal-actions">

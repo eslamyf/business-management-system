@@ -35,6 +35,8 @@ const CrmAndDesigner = lazy(() => import("./pages/CrmAndDesigner"));
 const Expenses = lazy(() => import("./pages/Expenses"));
 const StockMovements = lazy(() => import("./pages/StockMovements"));
 const Settings = lazy(() => import("./pages/Settings"));
+const MasterData = lazy(() => import("./pages/MasterData"));
+const PosWorkspace = lazy(() => import("./pages/PosWorkspace"));
 
 function PageLoadingFallback({ isArabic }) {
   return (
@@ -113,6 +115,8 @@ function DashboardLayout() {
                   <Route path="/assets-projects" element={<AssetsAndProjects />} />
                   <Route path="/crm-erp" element={<CrmAndDesigner />} />
                   <Route path="/settings" element={<Settings />} />
+                  <Route path="/master-data" element={<MasterData />} />
+                  <Route path="/pos-workspace" element={<PosWorkspace />} />
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>

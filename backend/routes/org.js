@@ -24,6 +24,10 @@ router.patch("/currencies/:id/rate", requirePermission("org.companies.manage"), 
 
 router.get("/roles", requirePermission("org.roles.view"), ctrl.listRoles);
 router.post("/roles", requirePermission("org.roles.manage"), ctrl.createRole);
+router.get("/users", requirePermission("org.roles.view"), ctrl.listUsers);
+router.post("/users", requirePermission("org.roles.manage"), ctrl.createUser);
+router.get("/representatives", requirePermission("org.roles.view"), ctrl.listRepresentatives);
+router.post("/representatives", requirePermission("org.roles.manage"), ctrl.createRepresentative);
 
 router.get("/audit-logs", requirePermission("org.audit.view"), ctrl.listAuditLogs);
 

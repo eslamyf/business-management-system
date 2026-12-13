@@ -23,6 +23,8 @@ const icons = {
   hr: <i className="fa-solid fa-people-group" />,
   assetsProjects: <i className="fa-solid fa-building-shield" />,
   settings: <i className="fa-solid fa-gear" />,
+  masterData: <i className="fa-solid fa-address-card" />,
+  pos: <i className="fa-solid fa-cash-register" />,
 };
 
 function Sidebar({ isOpen = false, onClose }) {
@@ -59,6 +61,7 @@ function Sidebar({ isOpen = false, onClose }) {
         title: isArabic ? "المبيعات والعملاء" : "SALES & CUSTOMERS",
         icon: "fa-bag-shopping",
         items: [
+          { path: "/pos-workspace", icon: "pos", label: isArabic ? "نقاط البيع والورديات والتقارير" : "POS, Shifts & Reports" },
           { path: "/sales-erp", icon: "salesErp", label: isArabic ? "المبيعات الضريبية و POS" : "Tax Sales & POS" },
           { path: "/sales", icon: "sales", label: isArabic ? "المبيعات السريعة" : "Quick Sales" },
           { path: "/customers", icon: "customers", label: isArabic ? "العملاء" : "Customers" },
@@ -83,6 +86,7 @@ function Sidebar({ isOpen = false, onClose }) {
         items: [
           { path: "/hr-payroll", icon: "hr", label: isArabic ? "الموارد البشرية والرواتب" : "HR & Payroll" },
           { path: "/assets-projects", icon: "assetsProjects", label: isArabic ? "الأصول والمشاريع" : "Assets & Projects" },
+          { path: "/master-data", icon: "masterData", label: isArabic ? "البيانات والمستخدمون والصلاحيات" : "Master Data, Users & Permissions" },
         ],
       },
     ],

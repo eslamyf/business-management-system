@@ -112,6 +112,14 @@ const voucherSchema = new mongoose.Schema(
     checkDueDate: { type: Date, default: null },
     checkBankName: { type: String, trim: true, default: "" },
     description: { type: String, trim: true, maxlength: 500, default: "" },
+    attachments: [
+      {
+        name: { type: String, trim: true, default: "" },
+        mimeType: { type: String, trim: true, default: "" },
+        size: { type: Number, default: 0 },
+        data: { type: String, default: "" },
+      },
+    ],
     lines: {
       type: [voucherLineSchema],
       default: [],

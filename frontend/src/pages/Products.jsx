@@ -12,6 +12,7 @@ const PAGE_SIZE = 10;
 const INITIAL_FORM = {
   name: "",
   category: "Electronics",
+  itemType: "stock",
   price: "",
   stock: "",
 };
@@ -88,6 +89,7 @@ export default function Products() {
     setFormData({
       name: product.name || "",
       category: product.category || "Electronics",
+      itemType: product.itemType || "stock",
       price: String(product.price ?? ""),
       stock: String(product.stock ?? 0),
     });
@@ -152,7 +154,7 @@ export default function Products() {
 
     setSubmitting(true);
     try {
-      const payload = { name, category: formData.category, price, stock };
+      const payload = { name, category: formData.category, itemType: formData.itemType, price, stock };
       if (editingProduct) {
         await updateProduct(editingProduct.id, payload);
         showToast(ar ? "تم تحديث المنتج بنجاح" : "Product updated successfully", "success");
@@ -446,6 +448,14 @@ export default function Products() {
                 >
                   <option value="Electronics">{categories.Electronics}</option>
                   <option value="Accessories">{categories.Accessories}</option>
+                </select>
+              </div>
+
+              <div className="product-form-group">
+                <label>{ar ? "نوع الصنف" : "Item Type"}</label>
+                <select name="itemType" value={formData.itemType} onChange={handleChange}>
+                  <option value="stock">{ar ? "صنف مخزني" : "Stock item"}</option>
+                  <option value="service">{ar ? "صنف خدمي" : "Service item"}</option>
                 </select>
               </div>
 

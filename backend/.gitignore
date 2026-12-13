@@ -1,0 +1,44 @@
+# Environment Variables & Secrets (NEVER COMMIT)
+.env
+.env.*
+*.env
+!.env.example
+
+# Certificates & Private Keys
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*credentials*.json
+*service-account*.json
+secrets/
+
+# Dependencies
+node_modules/
+
+# Logs & Runtime
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Uploads, Dumps & Temp
+uploads/
+tmp/
+temp/
+*.bak
+*.tmp
+*.dump
+
+# Vercel & Coverage
+.vercel/
+coverage/
+.nyc_output/
+
+# OS & Editor
+*.local
+.DS_Store
+Thumbs.db

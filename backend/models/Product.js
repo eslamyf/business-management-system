@@ -9,6 +9,11 @@ const productSchema = new mongoose.Schema(
       trim: true,
       maxlength: 120,
     },
+    itemType: {
+      type: String,
+      enum: ["service", "stock"],
+      default: "stock",
+    },
     category: {
       type: String,
       required: true,

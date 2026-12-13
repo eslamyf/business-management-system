@@ -17,12 +17,12 @@ function parseCookie(cookieHeader, name) {
   return "";
 }
 
-function setAuthCookie(res, token) {
+function setAuthCookie(res, token, rememberMe = false) {
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: env.NODE_ENV === "production",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: (rememberMe ? 30 : 1) * 24 * 60 * 60 * 1000,
     path: "/",
   });
 }

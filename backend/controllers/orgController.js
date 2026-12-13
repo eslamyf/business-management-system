@@ -4,6 +4,8 @@ const CostCenter = require("../models/CostCenter");
 const Currency = require("../models/Currency");
 const Role = require("../models/Role");
 const AuditLog = require("../models/AuditLog");
+const User = require("../models/User");
+const Representative = require("../models/Representative");
 const AppError = require("../errors/AppError");
 const { ensureErpFoundation } = require("../seed/erpSeed");
 const { logAudit } = require("../services/auditService");
@@ -273,6 +275,56 @@ async function listAuditLogs(req, res, next) {
   }
 }
 
+async function listUsers(req, res, next) {
+  try {
+    const users = await User.find().populate("representativeId", "nameAr code").sort({ name: 1 });
+    res.json({ users });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createUser(req, res, next) {
+  try {
+    const existing = await User.findOne({ email: String(req.body.email || "").trim().toLowerCase() });
+    if (existing) throw new AppError("An account with this email already exists", 409, "USER_EXISTS");
+    const user = await User.create({
+      name: req.body.name,
+      email: String(req.body.email || "").trim().toLowerCase(),
+      password: req.body.password,
+      role: req.body.role || "staff",
+      roleId: req.body.roleId || null,
+      representativeId: req.body.representativeId || null,
+      companyId: req.body.companyId || null,
+      customPermissions: Array.isArray(req.body.customPermissions) ? req.body.customPermissions : [],
+      isActive: req.body.isActive !== false,
+    });
+    res.status(201).json(user);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function listRepresentatives(req, res, next) {
+  try {
+    const companyId = await resolveCompanyId(req);
+    const items = await Representative.find({ companyId }).sort({ code: 1 });
+    res.json(items);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createRepresentative(req, res, next) {
+  try {
+    const companyId = await resolveCompanyId(req);
+    const item = await Representative.create({ ...req.body, companyId });
+    res.status(201).json(item);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   resolveCompanyId,
   bootstrapErp,
@@ -288,4 +340,8 @@ module.exports = {
   listRoles,
   createRole,
   listAuditLogs,
+  listUsers,
+  createUser,
+  listRepresentatives,
+  createRepresentative,
 };

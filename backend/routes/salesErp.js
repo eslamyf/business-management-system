@@ -12,9 +12,13 @@ router.get("/warehouses", requirePermission("inventory.view"), ctrl.listWarehous
 router.post("/warehouses", requirePermission("inventory.manage"), ctrl.createWarehouse);
 router.get("/stock-balances", requirePermission("inventory.view"), ctrl.listStockBalances);
 router.post("/stock-receive", requirePermission("inventory.manage"), ctrl.receiveStockHandler);
+router.post("/stock-adjust", requirePermission("inventory.manage"), ctrl.adjustStockHandler);
 router.get("/stock-transfers", requirePermission("inventory.view"), ctrl.listTransfers);
 router.post("/stock-transfers", requirePermission("inventory.manage"), ctrl.createTransferHandler);
 router.post("/stock-transfers/:id/receive", requirePermission("inventory.manage"), ctrl.receiveTransferHandler);
+router.get("/pos/shifts", requirePermission("sales.view"), ctrl.listPosShifts);
+router.post("/pos/shifts", requirePermission("sales.manage"), ctrl.openPosShift);
+router.post("/pos/shifts/:id/close", requirePermission("sales.manage"), ctrl.closePosShift);
 
 // Sales Documents (Quotations, Orders, Tax/Service Invoices, POS, Credit/Debit Notes)
 router.get("/documents", requirePermission("sales.view"), ctrl.listSalesDocuments);

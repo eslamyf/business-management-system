@@ -27,12 +27,17 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["admin", "manager", "staff"],
+      enum: ["admin", "manager", "cashier", "staff"],
       default: "staff",
     },
     roleId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Role",
+      default: null,
+    },
+    representativeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Representative",
       default: null,
     },
     companyId: {

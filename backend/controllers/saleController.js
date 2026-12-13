@@ -50,7 +50,7 @@ async function getAll(req, res, next) {
 
 async function create(req, res, next) {
   try {
-    const { customerId, productId, quantity: rawQty, status = "Paid" } = req.body || {};
+    const { customerId, productId, quantity: rawQty, status = "Paid", attachments = [] } = req.body || {};
     assertObjectId(customerId, "customer ID");
     assertObjectId(productId, "product ID");
 
@@ -98,6 +98,7 @@ async function create(req, res, next) {
       amount: totalAmount,
       status: status === "Pending" ? "Pending" : "Paid",
       date: today,
+      attachments: Array.isArray(attachments) ? attachments.slice(0, 5) : [],
       createdBy: req.user?._id,
     });
 
@@ -135,7 +136,7 @@ async function update(req, res, next) {
     const sale = await Sale.findById(req.params.id);
     if (!sale) throw new AppError("Sale invoice not found", 404, "SALE_NOT_FOUND");
 
-    const { customerId, productId, quantity: rawQty, status = sale.status } = req.body || {};
+    const { customerId, productId, quantity: rawQty, status = sale.status, attachments } = req.body || {};
     assertObjectId(customerId, "customer ID");
     assertObjectId(productId, "product ID");
 
@@ -193,6 +194,7 @@ async function update(req, res, next) {
     sale.unitPrice = unitPrice;
     sale.amount = totalAmount;
     sale.status = status === "Pending" ? "Pending" : "Paid";
+    if (Array.isArray(attachments)) sale.attachments = attachments.slice(0, 5);
     await sale.save();
 
     const today = getTodayDate();
