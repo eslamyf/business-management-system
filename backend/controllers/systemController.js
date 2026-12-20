@@ -43,6 +43,20 @@ function sanitizePublicSettings(settingsDoc) {
   };
 }
 
+function serializeLeanList(docs) {
+  if (!Array.isArray(docs)) return [];
+  return docs.map((doc) => {
+    if (!doc || typeof doc !== "object") return doc;
+    const out = { ...doc };
+    if (out._id !== undefined && out.id === undefined) {
+      out.id = String(out._id);
+    }
+    delete out._id;
+    delete out.__v;
+    return out;
+  });
+}
+
 async function getBootstrap(req, res, next) {
   try {
     // 1. Strict Customer Isolation — never leak internal company data
@@ -69,10 +83,10 @@ async function getBootstrap(req, res, next) {
       res.set("Cache-Control", "private, no-store");
       return res.json({
         customers: [customer.toJSON()],
-        products,
-        sales,
+        products: serializeLeanList(products),
+        sales: serializeLeanList(sales),
         purchases: [],
-        returns,
+        returns: serializeLeanList(returns),
         stockMovements: [],
         expenses: [],
         transactions: [],
@@ -119,14 +133,14 @@ async function getBootstrap(req, res, next) {
 
     res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
     return res.json({
-      customers,
-      products,
-      sales,
-      purchases,
-      returns,
-      stockMovements,
-      expenses,
-      transactions,
+      customers: serializeLeanList(customers),
+      products: serializeLeanList(products),
+      sales: serializeLeanList(sales),
+      purchases: serializeLeanList(purchases),
+      returns: serializeLeanList(returns),
+      stockMovements: serializeLeanList(stockMovements),
+      expenses: serializeLeanList(expenses),
+      transactions: serializeLeanList(transactions),
       settings,
     });
   } catch (error) {

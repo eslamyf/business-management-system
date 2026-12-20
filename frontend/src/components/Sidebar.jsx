@@ -19,10 +19,10 @@ const ROUTE_PREFETCH_ENDPOINTS = {
     "/treasury/reconciliations",
   ],
   "/tax-eta": [
-    "/tax/configs",
-    "/tax/vat-return",
-    "/tax/eta/config",
-    "/tax/eta/submissions",
+    "/tax-eta/configs",
+    "/tax-eta/vat-return",
+    "/tax-eta/eta/config",
+    "/tax-eta/eta/submissions",
   ],
   "/purchasing-erp": [
     "/purchasing/suppliers",
@@ -31,9 +31,9 @@ const ROUTE_PREFETCH_ENDPOINTS = {
     "/purchasing/form-41",
   ],
   "/sales-erp": [
-    "/sales-erp/documents",
-    "/sales-erp/warehouses",
-    "/sales-erp/stock-balances",
+    "/erp-sales/documents",
+    "/erp-sales/warehouses",
+    "/erp-sales/stock-balances",
   ],
   "/crm-erp": [
     "/erp/dashboard-kpis",
