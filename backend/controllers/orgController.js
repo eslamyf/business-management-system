@@ -374,6 +374,7 @@ async function createUser(req, res, next) {
       customerId: req.body.customerId || null,
       phone: req.body.phone || "",
       address: req.body.address || "",
+      companyName: typeof req.body.companyName === "string" ? req.body.companyName.trim() : "",
       companyId: req.body.companyId || null,
       customPermissions: Array.isArray(req.body.customPermissions) ? req.body.customPermissions : [],
       isActive: req.body.isActive !== false,
@@ -394,6 +395,9 @@ async function updateUser(req, res, next) {
 
     if (typeof req.body.name === "string" && req.body.name.trim()) {
       user.name = req.body.name.trim();
+    }
+    if (typeof req.body.companyName === "string") {
+      user.companyName = req.body.companyName.trim();
     }
     if (["admin", "manager", "cashier", "staff", "customer"].includes(req.body.role)) {
       user.role = req.body.role;

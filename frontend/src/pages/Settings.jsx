@@ -20,7 +20,7 @@ export default function Settings() {
   const roleLabel = ROLE_LABELS[user?.role]?.[ar ? "ar" : "en"] || user?.role || "";
 
   const [managedUsers, setManagedUsers] = useState([]);
-  const [newAccount, setNewAccount] = useState({ name: "", email: "", password: "", role: "customer" });
+  const [newAccount, setNewAccount] = useState({ name: "", email: "", password: "", companyName: "", role: "customer" });
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPasswordVal, setResetPasswordVal] = useState("");
@@ -62,9 +62,10 @@ export default function Settings() {
         name: newAccount.name.trim(),
         email: newAccount.email.trim(),
         password: newAccount.password,
+        companyName: newAccount.companyName.trim(),
         role: newAccount.role,
       });
-      setNewAccount({ name: "", email: "", password: "", role: "customer" });
+      setNewAccount({ name: "", email: "", password: "", companyName: "", role: "customer" });
       showToast(ar ? "تم إنشاء الحساب بنجاح" : "Account created successfully", "success");
       await loadManagedUsers();
     } catch (err) {
@@ -420,6 +421,15 @@ export default function Settings() {
             </div>
 
             <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "اسم الشركة (اختياري)" : "Company Name (optional)"}</label>
+              <input
+                value={newAccount.companyName}
+                onChange={(e) => setNewAccount((p) => ({ ...p, companyName: e.target.value }))}
+                placeholder={ar ? "اسم الشركة أو المحل" : "Company name"}
+              />
+            </div>
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
               <label>{ar ? "نوع الحساب" : "Role"}</label>
               <select
                 value={newAccount.role}
@@ -542,6 +552,7 @@ export default function Settings() {
               <thead>
                 <tr>
                   <th>{ar ? "الاسم" : "Name"}</th>
+                  <th>{ar ? "الشركة" : "Company"}</th>
                   <th>{ar ? "البريد الإلكتروني" : "Email"}</th>
                   <th>{ar ? "الدور" : "Role"}</th>
                   <th>{ar ? "الحالة" : "Status"}</th>
@@ -552,6 +563,7 @@ export default function Settings() {
                 {managedUsers.map((u, idx) => (
                   <tr key={u.id || u._id || `usr-${idx}`}>
                     <td><strong>{u.name}</strong></td>
+                    <td>{u.companyName || "—"}</td>
                     <td>{u.email}</td>
                     <td>{ROLE_LABELS[u.role]?.[ar ? "ar" : "en"] || u.role}</td>
                     <td>

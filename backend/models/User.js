@@ -57,6 +57,12 @@ const userSchema = new mongoose.Schema(
       maxlength: 300,
       default: "",
     },
+    companyName: {
+      type: String,
+      trim: true,
+      maxlength: 160,
+      default: "",
+    },
     companyId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
