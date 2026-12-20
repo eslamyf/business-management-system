@@ -40,7 +40,15 @@ async function signEtaDocument(documentPayload, etaConfig = {}) {
     };
   }
 
-  // MOCK_DEV deterministic canonical hash (for Pre-Prod dry runs & tests)
+  // MOCK_DEV deterministic canonical hash (for Pre-Prod dry runs & tests only)
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_ETA_MOCK_SIGNER !== "true"
+  ) {
+    throw new Error(
+      "ETA MOCK_DEV signer is disabled in production. Configure LOCAL_AGENT or HSM signer."
+    );
+  }
   const canonical = canonicalizeEtaDocument(documentPayload);
   const digest = crypto.createHash("sha256").update(canonical, "utf8").digest("base64");
   return {

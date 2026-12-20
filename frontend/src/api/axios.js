@@ -23,8 +23,29 @@ const API = axios.create({
 const GET_CACHE_TTL_MS = 30_000;
 const getResponseCache = new Map();
 const inflightGetRequests = new Map();
+let cacheScope = { userId: "anon", companyId: "default" };
 
-const NO_CACHE_PATHS = ["/auth/session", "/auth/me", "/auth/login", "/auth/register", "/auth/logout"];
+const NO_CACHE_PATHS = [
+  "/auth/session",
+  "/auth/me",
+  "/auth/login",
+  "/auth/register",
+  "/auth/logout",
+  "/treasury/accounts",
+  "/treasury/checks",
+  "/accounting/integrity-check",
+];
+
+export function setApiCacheScope({ userId, companyId } = {}) {
+  const nextScope = {
+    userId: userId ? String(userId) : "anon",
+    companyId: companyId ? String(companyId) : "default",
+  };
+  if (nextScope.userId !== cacheScope.userId || nextScope.companyId !== cacheScope.companyId) {
+    clearApiCache();
+    cacheScope = nextScope;
+  }
+}
 
 export function clearApiCache() {
   getResponseCache.clear();
@@ -38,15 +59,17 @@ function shouldCacheGet(url = "", config = {}) {
 }
 
 function buildCacheKey(url = "", config = {}) {
+  const companyHeader = config.headers?.["X-Company-Id"] || config.headers?.["x-company-id"] || "";
+  const prefix = `${cacheScope.userId}:${companyHeader || cacheScope.companyId}:`;
   const params = config.params;
-  if (!params) return url;
+  if (!params) return `${prefix}${url}`;
   const keys = Object.keys(params).sort();
-  if (!keys.length) return url;
+  if (!keys.length) return `${prefix}${url}`;
   const qs = keys
     .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== "")
     .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(params[k]))}`)
     .join("&");
-  return qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url;
+  return qs ? `${prefix}${url}${url.includes("?") ? "&" : "?"}${qs}` : `${prefix}${url}`;
 }
 
 const rawGet = API.get.bind(API);

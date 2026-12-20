@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Company = require("../models/Company");
 const Branch = require("../models/Branch");
 const CostCenter = require("../models/CostCenter");
@@ -14,9 +15,51 @@ const { PERMISSION_CATALOG } = require("../middleware/rbac");
 const { ensureLinkedCustomerForUser } = require("./authController");
 
 async function resolveCompanyId(req) {
-  const requested = req.query.companyId || req.body?.companyId || req.headers["x-company-id"];
-  if (requested) return requested;
-  if (req.user?.companyId) return req.user.companyId;
+  const requestedRaw = req.query?.companyId || req.body?.companyId || req.headers["x-company-id"];
+  const requested = requestedRaw ? String(requestedRaw).trim() : "";
+
+  const userCompanyId = req.user?.companyId ? String(req.user.companyId) : "";
+  const allowedCompanyIds = new Set(
+    [
+      userCompanyId,
+      ...(Array.isArray(req.user?.companyIds) ? req.user.companyIds.map((id) => String(id)) : []),
+    ].filter(Boolean)
+  );
+  const isPlatformSuperAdmin = req.user?.isSuperAdmin === true;
+
+  if (requested) {
+    if (!mongoose.Types.ObjectId.isValid(requested)) {
+      throw new AppError("معرّف الشركة غير صالح.", 400, "INVALID_COMPANY_ID");
+    }
+
+    if (allowedCompanyIds.has(requested)) {
+      return requested;
+    }
+
+    if (isPlatformSuperAdmin) {
+      logAudit({
+        companyId: requested,
+        userId: req.user?._id,
+        action: "COMPANY_SWITCH",
+        entityType: "Company",
+        entityId: requested,
+        metadata: { source: "resolveCompanyId", path: req.originalUrl },
+      }).catch(() => {});
+      return requested;
+    }
+
+    // Legacy user without explicit companyId may only access the default foundation company
+    if (allowedCompanyIds.size === 0) {
+      const foundation = await ensureErpFoundation(req.user?._id);
+      if (String(foundation.company._id) === requested) {
+        return requested;
+      }
+    }
+
+    throw new AppError("غير مصرح لك بالوصول إلى بيانات هذه الشركة.", 403, "COMPANY_ACCESS_DENIED");
+  }
+
+  if (userCompanyId) return userCompanyId;
   const foundation = await ensureErpFoundation(req.user?._id);
   return foundation.company._id;
 }

@@ -29,9 +29,82 @@ const assetsProjectsRoutes = require("./routes/assetsProjects");
 const erpExtrasRoutes = require("./routes/erpExtras");
 const customerPortalRoutes = require("./routes/customerPortal");
 
+function hasUnsafeMongoKeys(value) {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasUnsafeMongoKeys(item));
+  }
+  for (const key of Object.keys(value)) {
+    if (key.startsWith("$") || key.includes(".")) return true;
+    if (hasUnsafeMongoKeys(value[key])) return true;
+  }
+  return false;
+}
+
+function rejectNoSqlInjection(req, res, next) {
+  if (
+    hasUnsafeMongoKeys(req.body) ||
+    hasUnsafeMongoKeys(req.query) ||
+    hasUnsafeMongoKeys(req.params)
+  ) {
+    return res.status(400).json({
+      message: "تم رفض الطلب لاحتوائه على مفاتيح غير صالحة.",
+      code: "INVALID_INPUT_KEYS",
+    });
+  }
+  return next();
+}
+
+function csrfOriginCheck(req, res, next) {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return next();
+  }
+  const hasCookie = typeof req.headers.cookie === "string" && req.headers.cookie.includes("nexora_session=");
+  if (!hasCookie) return next();
+
+  const origin = req.headers.origin;
+  if (!origin) {
+    const referer = req.headers.referer;
+    if (!referer) return next();
+    try {
+      const refOrigin = new URL(referer).origin;
+      if (!env.CORS_ORIGINS.includes(refOrigin) && !refOrigin.endsWith(`://${req.headers.host}`)) {
+        return res.status(403).json({
+          message: "تم رفض الطلب لعدم تطابق مصدر الطلب (CSRF).",
+          code: "CSRF_ORIGIN_MISMATCH",
+        });
+      }
+    } catch {
+      return res.status(403).json({
+        message: "مصدر الطلب غير صالح.",
+        code: "CSRF_ORIGIN_INVALID",
+      });
+    }
+    return next();
+  }
+
+  const sameHost = (() => {
+    try {
+      return new URL(origin).host === req.headers.host;
+    } catch {
+      return false;
+    }
+  })();
+
+  if (!sameHost && !env.CORS_ORIGINS.includes(origin)) {
+    return res.status(403).json({
+      message: "تم رفض الطلب لعدم تطابق مصدر الطلب (CSRF).",
+      code: "CSRF_ORIGIN_MISMATCH",
+    });
+  }
+  return next();
+}
+
 function createApp() {
   const app = express();
 
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(helmet());
 
@@ -57,6 +130,8 @@ function createApp() {
     })
   );
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
+  app.use(rejectNoSqlInjection);
+  app.use(csrfOriginCheck);
 
   app.get("/", (req, res) => {
     res.send("Mizan MERN Backend is running successfully!");
@@ -73,10 +148,13 @@ function createApp() {
     if (env.NODE_ENV === "production" && !env.HAS_MONGODB_URI) missingEnv.push("MONGODB_URI");
     if (env.NODE_ENV === "production" && !env.HAS_JWT_SECRET) missingEnv.push("JWT_SECRET");
 
+    if (missingEnv.length > 0) {
+      console.error("[health] Missing required production env vars:", missingEnv.join(", "));
+    }
+
     res.status(dbState === "connected" ? 200 : 503).json({
-      status: dbState === "connected" ? "ok" : "degraded",
+      status: dbState === "connected" && missingEnv.length === 0 ? "ok" : "degraded",
       database: dbState,
-      ...(missingEnv.length > 0 ? { missingEnv } : {}),
       uptime: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     });
