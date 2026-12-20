@@ -249,34 +249,11 @@ async function getBalanceSheet({ companyId, branchId = null, asOfDate = null }) 
  * Cash Flow Statement (Direct method over 1101xx Cash & Bank accounts).
  */
 async function getCashFlowStatement({ companyId, branchId = null, fromDate = null, toDate = null }) {
-  const cashAccounts = await Account.find({
-    companyId,
-    code: { $regex: /^1101/ },
-    isPostable: true,
-  }).lean();
-  const cashIds = new Set(cashAccounts.map((a) => String(a._id)));
-
   const baseMatch = {
     companyId,
     status: { $in: ["POSTED", "REVERSED", "LOCKED"] },
   };
   if (branchId) baseMatch.branchId = branchId;
-
-  let openingCashUnits = 0n;
-  if (fromDate) {
-    const prior = await JournalEntry.find({
-      ...baseMatch,
-      entryDate: { $lt: new Date(fromDate) },
-    }).lean();
-    for (const jv of prior) {
-      for (const l of jv.lines) {
-        if (!cashIds.has(String(l.accountId))) continue;
-        openingCashUnits +=
-          toMinorUnits(l.debitBase ?? l.debit ?? 0, 2) -
-          toMinorUnits(l.creditBase ?? l.credit ?? 0, 2);
-      }
-    }
-  }
 
   const periodMatch = { ...baseMatch };
   if (fromDate || toDate) {
@@ -285,7 +262,37 @@ async function getCashFlowStatement({ companyId, branchId = null, fromDate = nul
     if (toDate) periodMatch.entryDate.$lte = new Date(toDate);
   }
 
-  const journals = await JournalEntry.find(periodMatch).lean();
+  const [cashAccounts, prior, journals] = await Promise.all([
+    Account.find({
+      companyId,
+      code: { $regex: /^1101/ },
+      isPostable: true,
+    })
+      .select("_id")
+      .lean(),
+    fromDate
+      ? JournalEntry.find({
+          ...baseMatch,
+          entryDate: { $lt: new Date(fromDate) },
+        })
+          .select("lines.accountId lines.debitBase lines.debit lines.creditBase lines.credit")
+          .lean()
+      : Promise.resolve([]),
+    JournalEntry.find(periodMatch)
+      .select("lines.accountId lines.accountCode lines.debitBase lines.debit lines.creditBase lines.credit")
+      .lean(),
+  ]);
+
+  const cashIds = new Set(cashAccounts.map((a) => String(a._id)));
+  let openingCashUnits = 0n;
+  for (const jv of prior) {
+    for (const l of jv.lines) {
+      if (!cashIds.has(String(l.accountId))) continue;
+      openingCashUnits +=
+        toMinorUnits(l.debitBase ?? l.debit ?? 0, 2) -
+        toMinorUnits(l.creditBase ?? l.credit ?? 0, 2);
+    }
+  }
   let operatingUnits = 0n;
   let investingUnits = 0n;
   let financingUnits = 0n;

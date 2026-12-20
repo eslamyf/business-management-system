@@ -123,8 +123,22 @@ export default function FinancialReports() {
         </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-          <input type="date" className="form-input" style={{ width: "150px" }} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <input type="date" className="form-input" style={{ width: "150px" }} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <input
+            type="date"
+            className="form-input"
+            style={{ width: "150px" }}
+            aria-label={isArabic ? "من تاريخ" : "From date"}
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+          />
+          <input
+            type="date"
+            className="form-input"
+            style={{ width: "150px" }}
+            aria-label={isArabic ? "إلى تاريخ" : "To date"}
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+          />
           <button type="button" className="primary-btn" onClick={() => loadStatements()}>
             <i className="fa-solid fa-rotate" aria-hidden="true" /> {isArabic ? "تحديث" : "Refresh"}
           </button>
@@ -158,6 +172,7 @@ export default function FinancialReports() {
             <select
               className="form-input"
               style={{ maxWidth: "340px" }}
+              aria-label={isArabic ? "اختر الحساب" : "Select account"}
               value={selectedAccountId}
               onChange={(e) => {
                 setSelectedAccountId(e.target.value);
