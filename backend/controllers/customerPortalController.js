@@ -101,7 +101,72 @@ function buildCustomerStatement(sales = [], returns = []) {
 
 async function getOverview(req, res, next) {
   try {
-    const customer = await resolveCurrentCustomer(req.user);
+    let customer = null;
+    try {
+      customer = await resolveCurrentCustomer(req.user);
+    } catch (err) {
+      if (
+        err.statusCode === 404 &&
+        (req.user?.role === "admin" || req.user?.isSuperAdmin === true)
+      ) {
+        const [productsRaw, settingsDoc] = await Promise.all([
+          Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),
+          Setting.findOne({ key: "default" }).lean(),
+        ]);
+        const products = productsRaw.map((p) => ({
+          id: String(p._id),
+          name: p.name,
+          itemType: p.itemType || "stock",
+          category: p.category,
+          price: Number(p.price || 0),
+          available: p.itemType === "service" || Number(p.stock || 0) > 0,
+          stockStatus:
+            p.itemType === "service"
+              ? "SERVICE"
+              : Number(p.stock || 0) <= 0
+                ? "OUT_OF_STOCK"
+                : Number(p.stock || 0) <= 5
+                  ? "LIMITED"
+                  : "IN_STOCK",
+          maxOrderQty: p.itemType === "service" ? 99 : Math.max(0, Number(p.stock || 0)),
+          sku: p.sku || "",
+          unitNameAr: p.unitNameAr || "قطعة",
+          vatRate: Number(p.vatRate ?? 14),
+          taxable: p.taxable !== false,
+        }));
+        return res.json({
+          previewMode: true,
+          customer: {
+            id: String(req.user._id || "preview"),
+            name: req.user.name || "معاينة عميل",
+            email: req.user.email || "",
+            phone: "",
+            companyName: req.user.companyName || "",
+            creditLimit: 0,
+          },
+          store: {
+            companyName: settingsDoc?.companyName || "ميزان لإدارة الأعمال",
+            companyNameEn: settingsDoc?.companyNameEn || "Mizan Business",
+            slogan: settingsDoc?.slogan || "",
+            currency: settingsDoc?.currency || "EGP",
+          },
+          summary: {
+            totalInvoiced: 0,
+            totalPaid: 0,
+            totalReturns: 0,
+            pendingBalance: 0,
+            ordersCount: 0,
+            returnsCount: 0,
+            creditLimit: 0,
+          },
+          products,
+          invoices: [],
+          returns: [],
+          statement: [],
+        });
+      }
+      throw err;
+    }
 
     const [productsRaw, salesRaw, settingsDoc] = await Promise.all([
       Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),

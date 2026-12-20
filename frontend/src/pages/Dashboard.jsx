@@ -446,13 +446,8 @@ export default function Dashboard() {
 
       {/* Simple Mode Quick Actions (>= 44px accessible targets) */}
       <section
+        className="erp-quick-actions-grid"
         aria-label={ar ? "إجراءات سريعة" : "Quick actions"}
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-          gap: "12px",
-          marginBottom: "18px",
-        }}
       >
         {[
           { label: ar ? "فاتورة جديدة" : "New Invoice", icon: "fa-file-invoice", route: "/sales-erp", color: "#2563eb" },
@@ -466,23 +461,8 @@ export default function Dashboard() {
             <button
               key={action.route + action.icon}
               type="button"
+              className="erp-quick-action-btn"
               onClick={() => navigate(action.route)}
-              style={{
-                minHeight: "52px",
-                padding: "10px 14px",
-                borderRadius: "12px",
-                border: "1px solid #e2e8f0",
-                background: "#ffffff",
-                color: "#0f172a",
-                fontWeight: 700,
-                fontSize: "14px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                cursor: "pointer",
-                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
-              }}
             >
               <span style={{ color: action.color, display: "inline-flex" }}>
                 <AppIcon name={action.icon} size={18} />

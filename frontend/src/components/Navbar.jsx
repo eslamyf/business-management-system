@@ -464,6 +464,7 @@ function Navbar({ onToggleSidebar }) {
 
         {isRealAdmin && (
           <select
+            className={`nav-role-preview ${previewRole ? "is-preview" : ""}`}
             aria-label={isArabic ? "معاينة النظام بدور آخر (للأدمن فقط)" : "Preview app as role (Admin only)"}
             value={previewRole || "admin"}
             onChange={(e) => {
@@ -471,17 +472,6 @@ function Navbar({ onToggleSidebar }) {
               setPreviewRole(nextRole);
               const nextHome = nextRole === "customer" ? "/customer-portal" : "/dashboard";
               navigate(nextHome);
-            }}
-            style={{
-              height: 36,
-              padding: "0 10px",
-              borderRadius: 10,
-              border: `1px solid ${previewRole ? "#f59e0b" : "#cbd5e1"}`,
-              background: previewRole ? "#fffbeb" : "#f8fafc",
-              color: previewRole ? "#92400e" : "#0f172a",
-              fontWeight: 700,
-              fontSize: 12.5,
-              cursor: "pointer",
             }}
             title={isArabic ? "معاينة النظام كأي دور آخر (تظهر لك كأدمن فقط)" : "Admin-only role preview switcher"}
           >

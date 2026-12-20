@@ -1811,3 +1811,228 @@ table th,
   white-space: nowrap;
   border: 0;
 }
+
+/* Global Responsive Layout & Performance Polish */
+.main-area,
+.page-content,
+.dashboard-page {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.transactions-table-wrap,
+.table-wrapper,
+.erp-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nav-role-preview {
+  height: 36px;
+  max-width: 190px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.nav-role-preview.is-preview {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.erp-quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.erp-quick-action-btn {
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  text-align: center;
+}
+
+.erp-quick-action-btn:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+  transform: translateY(-1px);
+}
+
+/* Defer offscreen paint work for faster initial rendering */
+.erp-charts-grid,
+.dashboard-bottom-grid {
+  content-visibility: auto;
+  contain-intrinsic-size: 320px;
+}
+
+@media (max-width: 1120px) {
+  .erp-quick-actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .top-navbar {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    flex-wrap: wrap;
+    height: auto !important;
+    min-height: 60px;
+  }
+
+  .navbar-left {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .erp-breadcrumb-block {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .erp-page-title-row {
+    min-width: 0;
+  }
+
+  .erp-page-title-row h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 15px !important;
+    line-height: 1.3;
+  }
+
+  .nav-actions {
+    gap: 6px !important;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
+  .nav-role-preview {
+    max-width: 145px;
+    height: 34px;
+    font-size: 11.5px;
+    padding: 0 6px;
+  }
+
+  .user-info {
+    display: none !important;
+  }
+
+  .nav-search-wrap {
+    order: 3;
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .erp-breadcrumb-trail {
+    display: none !important;
+  }
+
+  .top-navbar {
+    padding: 8px 10px !important;
+    gap: 6px !important;
+  }
+
+  .nav-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .nav-role-preview {
+    flex: 1 1 auto;
+    max-width: 170px;
+  }
+
+  .language-toggle {
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+  }
+
+  .page-content {
+    padding: 12px 10px !important;
+  }
+
+  .erp-dashboard-header {
+    padding: 14px !important;
+    gap: 10px !important;
+  }
+
+  .erp-dashboard-header h1 {
+    font-size: 19px !important;
+  }
+
+  .erp-date-pill {
+    width: 100%;
+    justify-content: center;
+    font-size: 12.5px !important;
+  }
+
+  .erp-quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .erp-quick-action-btn {
+    min-height: 46px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+
+  .erp-quick-action-btn:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .erp-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .erp-kpi-tile {
+    padding: 12px !important;
+    gap: 8px !important;
+  }
+
+  .erp-kpi-value {
+    font-size: 17px !important;
+  }
+
+  .erp-charts-grid,
+  .dashboard-bottom-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .erp-kpi-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
