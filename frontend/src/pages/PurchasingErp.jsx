@@ -123,10 +123,20 @@ export default function PurchasingErp() {
 
   const handleCreateDoc = async (e) => {
     e.preventDefault();
+    const qty = Number(docForm.quantity);
+    const cost = Number(docForm.unitCost);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error(isArabic ? "يرجى إدخال كمية صحيحة أكبر من صفر." : "Please enter a valid positive quantity.");
+      return;
+    }
+    if (!Number.isFinite(cost) || cost <= 0) {
+      toast.error(isArabic ? "يرجى إدخال سعر تكلفة صحيح أكبر من صفر." : "Please enter a valid positive unit cost.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const prod = products.find((p) => String(p.id) === String(docForm.productId));
-      const sup = suppliers.find((s) => String(s.id) === String(docForm.supplierId));
+      const prod = products.find((p) => String(p.id || p._id) === String(docForm.productId));
+      const sup = suppliers.find((s) => String(s.id || s._id) === String(docForm.supplierId));
       await api.post("/purchasing/documents", {
         documentType: docForm.documentType,
         supplierId: docForm.supplierId || null,
@@ -136,8 +146,8 @@ export default function PurchasingErp() {
           {
             productId: docForm.productId || null,
             description: docForm.description || prod?.name || "بند مشتريات",
-            quantity: Number(docForm.quantity),
-            unitCost: Number(docForm.unitCost) || 0,
+            quantity: qty,
+            unitCost: cost,
             vatRate: Number(docForm.vatRate) || 0,
             whtRate: Number(docForm.whtRate) || 0,
           },
@@ -244,8 +254,8 @@ export default function PurchasingErp() {
                 </tr>
               </thead>
               <tbody>
-                {documents.map((d) => (
-                  <tr key={d.id}>
+                {documents.map((d, idx) => (
+                  <tr key={d.id || d._id || d.documentNumber || `doc-${idx}`}>
                     <td style={{ fontWeight: 600 }}>{d.documentNumber}</td>
                     <td>{DOC_LABELS[d.documentType]?.[isArabic ? "ar" : "en"] || d.documentType}</td>
                     <td>{d.supplierName}</td>
@@ -276,8 +286,8 @@ export default function PurchasingErp() {
                 </tr>
               </thead>
               <tbody>
-                {suppliers.map((s) => (
-                  <tr key={s.id}>
+                {suppliers.map((s, idx) => (
+                  <tr key={s.id || s._id || s.code || `sup-row-${idx}`}>
                     <td>{s.code}</td>
                     <td style={{ fontWeight: 600 }}>{s.nameAr}</td>
                     <td>{s.taxRegistrationNumber || "—"}</td>
@@ -343,8 +353,8 @@ export default function PurchasingErp() {
                 </tr>
               </thead>
               <tbody>
-                {lcs.map((lc) => (
-                  <tr key={lc.id}>
+                {lcs.map((lc, idx) => (
+                  <tr key={lc.id || lc._id || lc.lcNumber || `lc-${idx}`}>
                     <td style={{ fontWeight: 600 }}>{lc.lcNumber}</td>
                     <td>{lc.bankName}</td>
                     <td>{lc.supplierName}</td>
@@ -402,11 +412,17 @@ export default function PurchasingErp() {
               </select>
               <select className="form-input" value={docForm.supplierId} onChange={(e) => setDocForm((p) => ({ ...p, supplierId: e.target.value }))}>
                 <option value="">{isArabic ? "اختر المورد..." : "Select supplier..."}</option>
-                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.nameAr}</option>)}
+                {suppliers.map((s, idx) => {
+                  const sid = s.id || s._id || `sup-${idx}`;
+                  return <option key={sid} value={s.id || s._id || ""}>{s.nameAr}</option>;
+                })}
               </select>
               <select className="form-input" value={docForm.productId} onChange={(e) => setDocForm((p) => ({ ...p, productId: e.target.value }))}>
                 <option value="">{isArabic ? "اختر الصنف (أو اتركه لخدمة)..." : "Select product..."}</option>
-                {products.map((pr) => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
+                {products.map((pr, idx) => {
+                  const pid = pr.id || pr._id || `prod-${idx}`;
+                  return <option key={pid} value={pr.id || pr._id || ""}>{pr.name}</option>;
+                })}
               </select>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
                 <input type="number" min="1" className="form-input" placeholder={isArabic ? "الكمية" : "Qty"} required value={docForm.quantity} onChange={(e) => setDocForm((p) => ({ ...p, quantity: e.target.value }))} />

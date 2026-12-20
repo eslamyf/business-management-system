@@ -458,8 +458,8 @@ export default function Expenses() {
 
             <tbody>
               {paginated.length > 0 ? (
-                paginated.map((item) => (
-                  <tr key={item.id}>
+                paginated.map((item, idx) => (
+                  <tr key={item.id || item._id || `exp-${idx}`}>
                     <td>
                       <strong>#{String(item.id).slice(-6).toUpperCase()}</strong>
                     </td>
