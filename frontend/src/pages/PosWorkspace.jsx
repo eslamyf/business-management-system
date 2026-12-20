@@ -1,5 +1,6 @@
 import AppIcon from "../components/AppIcon";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import ExportMenu from "../components/ExportMenu";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useData } from "../context/dataContext";
@@ -47,6 +48,7 @@ export default function PosWorkspace() {
     reason: "",
   });
   const [returning, setReturning] = useState(false);
+  const [expandedShiftId, setExpandedShiftId] = useState(null);
 
   const [shiftForm, setShiftForm] = useState({
     name: ar ? "وردية الصباح" : "Morning Shift",
@@ -319,6 +321,36 @@ export default function PosWorkspace() {
         return { shift, sales, returns, net: sales - returns, invoices: shiftDocs };
       }),
     [shifts, documents]
+  );
+
+  const reportTotals = useMemo(
+    () =>
+      reports.reduce(
+        (acc, r) => ({
+          sales: acc.sales + r.sales,
+          returns: acc.returns + r.returns,
+          net: acc.net + r.net,
+        }),
+        { sales: 0, returns: 0, net: 0 }
+      ),
+    [reports]
+  );
+
+  const reportExportRows = useMemo(
+    () =>
+      reports.map(({ shift, sales, returns, net, invoices }) => ({
+        [ar ? "الوردية" : "Shift"]: shift.name,
+        [ar ? "التاريخ" : "Date"]: shift.shiftDate,
+        [ar ? "أوقات العمل" : "Hours"]:
+          shift.startTime || shift.endTime ? `${shift.startTime || "—"} – ${shift.endTime || "—"}` : "—",
+        [ar ? "الكاشير" : "Cashier"]: shift.cashierName,
+        [ar ? "إجمالي المبيعات" : "Total Sales"]: sales,
+        [ar ? "إجمالي المرتجعات" : "Total Returns"]: returns,
+        [ar ? "الصافي" : "Net"]: net,
+        [ar ? "عدد الفواتير" : "Invoices Count"]: invoices.length,
+        [ar ? "الحالة" : "Status"]: shift.status === "OPEN" ? (ar ? "مفتوحة" : "Open") : ar ? "مغلقة" : "Closed",
+      })),
+    [reports, ar]
   );
 
   return (
@@ -1052,43 +1084,181 @@ export default function PosWorkspace() {
           </div>
         </div>
       ) : (
-        <div className="table-wrapper panel">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{ar ? "الوردية" : "Shift"}</th>
-                <th>{ar ? "أوقات العمل" : "Hours"}</th>
-                <th>{ar ? "الكاشير" : "Cashier"}</th>
-                <th>{ar ? "المبيعات" : "Sales"}</th>
-                <th>{ar ? "المرتجعات" : "Returns"}</th>
-                <th>{ar ? "الصافي" : "Net"}</th>
-                <th>{ar ? "تفاصيل الفواتير" : "Invoice Details"}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reports.map(({ shift, sales, returns, net, invoices }, idx) => (
-                <tr key={shift.id || shift._id || `rep-${idx}`}>
-                  <td><strong>{shift.name}</strong></td>
-                  <td style={{ direction: "ltr" }}>
-                    {shift.startTime || shift.endTime ? `${shift.startTime || "—"} – ${shift.endTime || "—"}` : "—"}
-                  </td>
-                  <td>{shift.cashierName}</td>
-                  <td>{formatLocalizedMoney(sales, ar, { minDecimals: 2 })}</td>
-                  <td>{formatLocalizedMoney(returns, ar, { minDecimals: 2 })}</td>
-                  <td><strong>{formatLocalizedMoney(net, ar, { minDecimals: 2 })}</strong></td>
-                  <td>
-                    {invoices.length > 0
-                      ? invoices.map((doc) => (
-                          <div key={doc.id || doc._id}>
-                            {doc.invoiceNumber} · {Number(doc.grandTotal || 0).toFixed(2)}
-                          </div>
-                        ))
-                      : "—"}
-                  </td>
+        <div style={{ display: "grid", gap: 16 }}>
+          {/* Daily Summary KPI Strip + Export */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            <h3 style={{ margin: 0, fontSize: 16 }}>
+              {ar ? "ملخص التقارير اليومية للورديات" : "Daily Shift Summary Report"}
+            </h3>
+            <ExportMenu
+              rows={reportExportRows}
+              fileName="Mizan-POS-Shift-Reports"
+              title={ar ? "تقارير الورديات اليومية" : "Daily Shift Reports"}
+            />
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon blue"><AppIcon name="fa-solid fa-clock" size={16} /></div>
+              <div>
+                <span>{ar ? "عدد الورديات" : "Shifts"}</span>
+                <h2>{reports.length}</h2>
+              </div>
+            </div>
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon green"><AppIcon name="fa-solid fa-arrow-trend-up" size={16} /></div>
+              <div>
+                <span>{ar ? "إجمالي المبيعات" : "Total Sales"}</span>
+                <h2>{formatLocalizedMoney(reportTotals.sales, ar, { minDecimals: 2 })}</h2>
+              </div>
+            </div>
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon blue"><AppIcon name="fa-solid fa-rotate-left" size={16} /></div>
+              <div>
+                <span>{ar ? "إجمالي المرتجعات" : "Total Returns"}</span>
+                <h2>{formatLocalizedMoney(reportTotals.returns, ar, { minDecimals: 2 })}</h2>
+              </div>
+            </div>
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon green"><AppIcon name="fa-solid fa-scale-balanced" size={16} /></div>
+              <div>
+                <span>{ar ? "صافي المبيعات" : "Net Sales"}</span>
+                <h2>{formatLocalizedMoney(reportTotals.net, ar, { minDecimals: 2 })}</h2>
+              </div>
+            </div>
+          </div>
+
+          <div className="table-wrapper panel">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{ar ? "الوردية" : "Shift"}</th>
+                  <th>{ar ? "التاريخ" : "Date"}</th>
+                  <th>{ar ? "أوقات العمل" : "Hours"}</th>
+                  <th>{ar ? "الكاشير" : "Cashier"}</th>
+                  <th>{ar ? "إجمالي المبيعات" : "Sales"}</th>
+                  <th>{ar ? "إجمالي المرتجعات" : "Returns"}</th>
+                  <th>{ar ? "الصافي" : "Net"}</th>
+                  <th>{ar ? "الحالة" : "Status"}</th>
+                  <th>{ar ? "التفاصيل" : "Details"}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {reports.length > 0 ? (
+                  reports.map(({ shift, sales, returns, net, invoices }, idx) => {
+                    const sid = shift.id || shift._id || `rep-${idx}`;
+                    const isExpanded = String(expandedShiftId) === String(sid);
+                    return (
+                      <Fragment key={sid}>
+                        <tr>
+                          <td><strong>{shift.name}</strong></td>
+                          <td>{shift.shiftDate}</td>
+                          <td style={{ direction: "ltr" }}>
+                            {shift.startTime || shift.endTime ? `${shift.startTime || "—"} – ${shift.endTime || "—"}` : "—"}
+                          </td>
+                          <td>{shift.cashierName}</td>
+                          <td style={{ color: "#15803d", fontWeight: 600 }}>
+                            {formatLocalizedMoney(sales, ar, { minDecimals: 2 })}
+                          </td>
+                          <td style={{ color: "#dc2626", fontWeight: 600 }}>
+                            {formatLocalizedMoney(returns, ar, { minDecimals: 2 })}
+                          </td>
+                          <td><strong>{formatLocalizedMoney(net, ar, { minDecimals: 2 })}</strong></td>
+                          <td>
+                            <span className={`status-badge ${shift.status === "OPEN" ? "status-paid" : "status-pending"}`}>
+                              {shift.status === "OPEN" ? (ar ? "مفتوحة" : "Open") : ar ? "مغلقة" : "Closed"}
+                            </span>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="pagination-btn"
+                              onClick={() => setExpandedShiftId(isExpanded ? null : sid)}
+                            >
+                              <AppIcon name={isExpanded ? "fa-solid fa-chevron-up" : "fa-solid fa-eye"} size={13} />
+                              <span>
+                                {isExpanded
+                                  ? ar ? "إخفاء" : "Hide"
+                                  : ar ? `عرض (${invoices.length})` : `View (${invoices.length})`}
+                              </span>
+                            </button>
+                          </td>
+                        </tr>
+
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={9} style={{ background: "#f8fafc", padding: 14 }}>
+                              {invoices.length > 0 ? (
+                                <table className="data-table" style={{ background: "#fff", margin: 0 }}>
+                                  <thead>
+                                    <tr>
+                                      <th>{ar ? "رقم الفاتورة" : "Invoice #"}</th>
+                                      <th>{ar ? "النوع" : "Type"}</th>
+                                      <th>{ar ? "التاريخ" : "Date"}</th>
+                                      <th>{ar ? "العميل" : "Customer"}</th>
+                                      <th>{ar ? "طريقة الدفع" : "Payment"}</th>
+                                      <th>{ar ? "البنود / الأصناف" : "Items"}</th>
+                                      <th>{ar ? "الضريبة" : "VAT"}</th>
+                                      <th>{ar ? "الإجمالي" : "Total"}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {invoices.map((doc, dIdx) => {
+                                      const isRet = doc.documentType === "CREDIT_NOTE";
+                                      return (
+                                        <tr key={doc.id || doc._id || `doc-${dIdx}`}>
+                                          <td><strong>{doc.invoiceNumber}</strong></td>
+                                          <td>
+                                            <span className={`status-badge ${isRet ? "status-pending" : "status-paid"}`}>
+                                              {isRet ? (ar ? "مرتجع" : "Return") : ar ? "بيع" : "Sale"}
+                                            </span>
+                                          </td>
+                                          <td>{String(doc.invoiceDate || "").slice(0, 10)}</td>
+                                          <td>{doc.customerName || "—"}</td>
+                                          <td>{doc.paymentType || "—"}</td>
+                                          <td style={{ fontSize: 12 }}>
+                                            {Array.isArray(doc.lines) && doc.lines.length > 0
+                                              ? doc.lines.map((l, lIdx) => (
+                                                  <div key={`${doc.id || dIdx}-l-${lIdx}`}>
+                                                    {l.description} × {l.quantity} ({Number(l.unitPrice || 0).toFixed(2)})
+                                                  </div>
+                                                ))
+                                              : "—"}
+                                          </td>
+                                          <td>{formatLocalizedMoney(doc.vatTotal, ar, { minDecimals: 2 })}</td>
+                                          <td><strong>{formatLocalizedMoney(doc.grandTotal, ar, { minDecimals: 2 })}</strong></td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              ) : (
+                                <div style={{ textAlign: "center", color: "#64748b", padding: 12 }}>
+                                  {ar ? "لا توجد فواتير أو مرتجعات مسجلة في هذه الوردية." : "No invoices in this shift."}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={9} style={{ textAlign: "center", padding: 28, color: "#64748b" }}>
+                      {ar ? "لا توجد ورديات في الفترة المحددة." : "No shifts found in selected range."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
