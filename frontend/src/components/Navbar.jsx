@@ -142,6 +142,20 @@ const ROUTE_META = {
     groupEn: "Inventory",
     icon: "fa-solid fa-right-left",
   },
+  "/stock-adjustments/in": {
+    ar: "سندات التسوية بالإضافة",
+    en: "Stock Additions",
+    groupAr: "المخزن",
+    groupEn: "Inventory",
+    icon: "fa-solid fa-arrow-down",
+  },
+  "/stock-adjustments/out": {
+    ar: "سندات التسوية بالخصم",
+    en: "Stock Deductions",
+    groupAr: "المخزن",
+    groupEn: "Inventory",
+    icon: "fa-solid fa-arrow-up",
+  },
   "/expenses": {
     ar: "المصروفات وأذون الصرف",
     en: "Expenses & Vouchers",

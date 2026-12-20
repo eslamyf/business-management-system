@@ -161,6 +161,8 @@ function Sidebar({ isOpen = false, onClose }) {
           { path: "/purchases", icon: "purchases", label: isArabic ? "المشتريات السريعة" : "Quick Purchases" },
           { path: "/products", icon: "products", label: isArabic ? "المنتجات" : "Products" },
           { path: "/stock-movements", icon: "stock", label: isArabic ? "حركات المخزون" : "Stock Movements" },
+          { path: "/stock-adjustments/in", icon: "products", label: isArabic ? "سندات التسوية بالإضافة" : "Stock Additions" },
+          { path: "/stock-adjustments/out", icon: "returns", label: isArabic ? "سندات التسوية بالخصم" : "Stock Deductions" },
         ],
       },
       {

@@ -37,6 +37,7 @@ const AssetsAndProjects = lazyWithRetry(() => import("./pages/AssetsAndProjects"
 const CrmAndDesigner = lazyWithRetry(() => import("./pages/CrmAndDesigner"));
 const Expenses = lazyWithRetry(() => import("./pages/Expenses"));
 const StockMovements = lazyWithRetry(() => import("./pages/StockMovements"));
+const StockAdjustments = lazyWithRetry(() => import("./pages/StockAdjustments"));
 const Settings = lazyWithRetry(() => import("./pages/Settings"));
 const MasterData = lazyWithRetry(() => import("./pages/MasterData"));
 const PosWorkspace = lazyWithRetry(() => import("./pages/PosWorkspace"));
@@ -109,6 +110,8 @@ function DashboardLayout() {
                   <Route path="/purchases" element={<Purchases />} />
                   <Route path="/returns" element={<Returns />} />
                   <Route path="/stock-movements" element={<StockMovements />} />
+                  <Route path="/stock-adjustments/in" element={<StockAdjustments mode="IN" />} />
+                  <Route path="/stock-adjustments/out" element={<StockAdjustments mode="OUT" />} />
                   <Route path="/expenses" element={<Expenses />} />
                   <Route path="/accounting" element={<Accounting />} />
                   <Route path="/general-ledger" element={<GeneralLedger />} />
