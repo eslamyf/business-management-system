@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 function Pagination({ currentPage, totalPages, onPageChange, isArabic }) {
   if (totalPages <= 1) return null;
@@ -11,7 +12,7 @@ function Pagination({ currentPage, totalPages, onPageChange, isArabic }) {
         disabled={currentPage <= 1}
         onClick={() => onPageChange(currentPage - 1)}
       >
-        <i className={`fa-solid ${isArabic ? "fa-chevron-right" : "fa-chevron-left"}`} aria-hidden="true" />
+        {isArabic ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronLeft size={15} aria-hidden="true" />}
         <span>{isArabic ? "السابق" : "Prev"}</span>
       </button>
 
@@ -28,7 +29,7 @@ function Pagination({ currentPage, totalPages, onPageChange, isArabic }) {
         onClick={() => onPageChange(currentPage + 1)}
       >
         <span>{isArabic ? "التالي" : "Next"}</span>
-        <i className={`fa-solid ${isArabic ? "fa-chevron-left" : "fa-chevron-right"}`} aria-hidden="true" />
+        {isArabic ? <ChevronLeft size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
       </button>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { MessageCircle, Printer, X } from "lucide-react";
 import { useAuth } from "../context/authContext";
 import { useData } from "../context/dataContext";
 import { useLanguage } from "../context/languageContext";
@@ -277,7 +278,7 @@ export default function PrintPreviewModal({ documentData, onClose }) {
       <div className="erp-preview-topbar">
         <div className="erp-preview-controls">
           <button type="button" className="erp-preview-btn-dark" onClick={onClose}>
-            <i className="fa-solid fa-xmark" aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
             <span>{ar ? "إغلاق" : "Close"}</span>
             <kbd>Esc</kbd>
           </button>
@@ -454,7 +455,7 @@ export default function PrintPreviewModal({ documentData, onClose }) {
       {/* Floating Bottom Action Dock */}
       <div className="erp-preview-dock">
         <button type="button" className="erp-dock-btn primary" onClick={handlePrint}>
-          <i className="fa-solid fa-print" aria-hidden="true" />
+          <Printer size={16} aria-hidden="true" />
           <span>{ar ? "طباعة" : "Print"}</span>
           <kbd style={{ background: "rgba(255,255,255,0.2)", padding: "1px 5px", borderRadius: "3px", fontSize: "10px" }}>
             P
@@ -472,7 +473,7 @@ export default function PrintPreviewModal({ documentData, onClose }) {
         </button>
 
         <button type="button" className="erp-dock-btn" onClick={handleShareWhatsApp}>
-          <i className="fa-brands fa-whatsapp" aria-hidden="true" />
+          <MessageCircle size={16} aria-hidden="true" />
           <span>WhatsApp</span>
         </button>
       </div>

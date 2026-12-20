@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { AlertTriangle, Home, RefreshCw, RotateCw } from "lucide-react";
 import { isChunkLoadError, reloadOnceForNewBuild } from "../utils/lazyWithRetry";
 
 export default class ErrorBoundary extends Component {
@@ -83,7 +84,7 @@ export default class ErrorBoundary extends Component {
             }}
             aria-hidden="true"
           >
-            <i className={`fa-solid ${isChunkError ? "fa-rotate" : "fa-triangle-exclamation"}`} />
+            {isChunkError ? <RefreshCw size={22} /> : <AlertTriangle size={22} />}
           </div>
 
           <h2 style={{ margin: "0 0 10px", color: "#0f172a", fontSize: "20px" }}>
@@ -119,8 +120,9 @@ export default class ErrorBoundary extends Component {
                 type="button"
                 className="primary-btn"
                 onClick={this.handleReload}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
-                <i className="fa-solid fa-rotate-right" aria-hidden="true" />{" "}
+                <RotateCw size={15} aria-hidden="true" />
                 {isArabic ? "تحديث الصفحة" : "Refresh Page"}
               </button>
             ) : (
@@ -128,8 +130,9 @@ export default class ErrorBoundary extends Component {
                 type="button"
                 className="primary-btn"
                 onClick={this.handleRetry}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
-                <i className="fa-solid fa-rotate-right" aria-hidden="true" />{" "}
+                <RotateCw size={15} aria-hidden="true" />
                 {isArabic ? "إعادة المحاولة" : "Try Again"}
               </button>
             )}
@@ -139,8 +142,9 @@ export default class ErrorBoundary extends Component {
                 type="button"
                 className="secondary-btn"
                 onClick={this.handleGoHome}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
-                <i className="fa-solid fa-house" aria-hidden="true" />{" "}
+                <Home size={15} aria-hidden="true" />
                 {isArabic ? "العودة للرئيسية" : "Back to Dashboard"}
               </button>
             )}

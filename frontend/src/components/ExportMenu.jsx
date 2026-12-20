@@ -1,4 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileCode,
+  FileSpreadsheet,
+  FileText,
+  Printer,
+} from "lucide-react";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import {
@@ -56,9 +65,9 @@ export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", titl
         aria-haspopup="menu"
         title={isArabic ? "تصدير البيانات (Excel / CSV / JSON / PDF)" : "Export data (Excel / CSV / JSON / PDF)"}
       >
-        <i className="fa-solid fa-download" aria-hidden="true" />
+        <Download size={16} aria-hidden="true" />
         <span>{isArabic ? "تصدير" : "Export"}</span>
-        <i className={`fa-solid fa-chevron-${open ? "up" : "down"}`} style={{ fontSize: "0.7rem" }} aria-hidden="true" />
+        {open ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
       </button>
 
       {open && hasRows && (
@@ -72,7 +81,7 @@ export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", titl
               exportRowsToExcel(rows, fileName, { sheetName: title, isArabic });
             }}
           >
-            <i className="fa-solid fa-file-excel" style={{ color: "#15803d" }} aria-hidden="true" />
+            <FileSpreadsheet size={16} style={{ color: "#15803d" }} aria-hidden="true" />
             <span>{isArabic ? "تصدير Excel (.xlsx)" : "Export Excel (.xlsx)"}</span>
           </button>
 
@@ -85,7 +94,7 @@ export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", titl
               exportRowsToCsv(rows, fileName);
             }}
           >
-            <i className="fa-solid fa-file-csv" style={{ color: "#0369a1" }} aria-hidden="true" />
+            <FileText size={16} style={{ color: "#0369a1" }} aria-hidden="true" />
             <span>{isArabic ? "تصدير CSV (عربي)" : "Export CSV (UTF-8)"}</span>
           </button>
 
@@ -98,7 +107,7 @@ export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", titl
               exportRowsToJson(rows, fileName);
             }}
           >
-            <i className="fa-solid fa-file-code" style={{ color: "#7c3aed" }} aria-hidden="true" />
+            <FileCode size={16} style={{ color: "#7c3aed" }} aria-hidden="true" />
             <span>{isArabic ? "تصدير JSON" : "Export JSON"}</span>
           </button>
 
@@ -111,7 +120,7 @@ export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", titl
               printRowsAsPdf(rows, title, isArabic);
             }}
           >
-            <i className="fa-solid fa-file-pdf" style={{ color: "#b91c1c" }} aria-hidden="true" />
+            <Printer size={16} style={{ color: "#b91c1c" }} aria-hidden="true" />
             <span>{isArabic ? "طباعة / حفظ PDF" : "Print / Save PDF"}</span>
           </button>
         </div>

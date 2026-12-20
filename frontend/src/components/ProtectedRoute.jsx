@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { canAccessRoute, getDefaultRouteForUser, hasUserPermission } from "../utils/permissions";
@@ -12,7 +13,7 @@ export default function ProtectedRoute({ children, allowedRoles, anyPermissions 
   if (authLoading) {
     return (
       <div className="fullpage-loader" role="status" aria-live="polite">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <Loader2 size={20} className="spin" style={{ animation: "spin 0.9s linear infinite" }} aria-hidden="true" />
         <span>{ar ? "جاري التحقق من الجلسة..." : "Verifying session..."}</span>
       </div>
     );
