@@ -49,6 +49,7 @@ export default function PosWorkspace() {
   });
   const [returning, setReturning] = useState(false);
   const [expandedShiftId, setExpandedShiftId] = useState(null);
+  const [selectedCashier, setSelectedCashier] = useState("ALL");
 
   const [shiftForm, setShiftForm] = useState({
     name: ar ? "وردية الصباح" : "Morning Shift",
@@ -353,6 +354,74 @@ export default function PosWorkspace() {
     [reports, ar]
   );
 
+  const cashierOptions = useMemo(() => {
+    const names = new Set();
+    for (const s of shifts) if (s.cashierName) names.add(s.cashierName);
+    for (const d of documents) if (d.cashierName) names.add(d.cashierName);
+    return Array.from(names).sort();
+  }, [shifts, documents]);
+
+  const cashierStatement = useMemo(() => {
+    const filtered = documents
+      .filter((doc) => {
+        if (selectedCashier !== "ALL" && String(doc.cashierName || "") !== selectedCashier) {
+          return false;
+        }
+        const day = String(doc.invoiceDate || "").slice(0, 10);
+        if (fromDate && day && day < fromDate) return false;
+        if (toDate && day && day > toDate) return false;
+        return true;
+      })
+      .sort((a, b) => String(a.invoiceDate || "").localeCompare(String(b.invoiceDate || "")));
+
+    let running = 0;
+    let totalSales = 0;
+    let totalReturns = 0;
+    const rows = [];
+
+    for (const doc of filtered) {
+      const isRet = doc.documentType === "CREDIT_NOTE";
+      const amount = Number(doc.grandTotal || 0);
+      if (isRet) {
+        totalReturns += amount;
+        running -= amount;
+      } else {
+        totalSales += amount;
+        running += amount;
+      }
+      rows.push({
+        doc,
+        isRet,
+        salesAmt: isRet ? 0 : amount,
+        returnAmt: isRet ? amount : 0,
+        runningBalance: running,
+      });
+    }
+
+    return {
+      rows,
+      totalSales,
+      totalReturns,
+      netBalance: totalSales - totalReturns,
+    };
+  }, [documents, selectedCashier, fromDate, toDate]);
+
+  const cashierExportRows = useMemo(
+    () =>
+      cashierStatement.rows.map(({ doc, isRet, salesAmt, returnAmt, runningBalance }) => ({
+        [ar ? "التاريخ" : "Date"]: String(doc.invoiceDate || "").slice(0, 10),
+        [ar ? "رقم المستند" : "Doc #"]: doc.invoiceNumber,
+        [ar ? "نوع الحركة" : "Type"]: isRet ? (ar ? "مرتجع" : "Return") : ar ? "بيع" : "Sale",
+        [ar ? "الكاشير" : "Cashier"]: doc.cashierName || "—",
+        [ar ? "العميل" : "Customer"]: doc.customerName || "—",
+        [ar ? "طريقة الدفع" : "Payment"]: doc.paymentType || "—",
+        [ar ? "المبيعات (+)" : "Sales (+)"]: salesAmt,
+        [ar ? "المرتجعات (-)" : "Returns (-)"]: returnAmt,
+        [ar ? "الرصيد التراكمي" : "Running Balance"]: runningBalance,
+      })),
+    [cashierStatement.rows, ar]
+  );
+
   return (
     <div className="page-container" dir={ar ? "rtl" : "ltr"}>
       <div
@@ -411,6 +480,14 @@ export default function PosWorkspace() {
             onClick={() => setTab("reports")}
           >
             {ar ? "تقارير الورديات" : "Shift Reports"}
+          </button>
+          <button
+            type="button"
+            className={tab === "statement" ? "primary-btn" : "pagination-btn"}
+            onClick={() => setTab("statement")}
+          >
+            <AppIcon name="fa-solid fa-file-invoice-dollar" size={14} />{" "}
+            {ar ? "كشف حساب الكاشير" : "Cashier Statement"}
           </button>
         </div>
       </div>
@@ -1076,6 +1153,130 @@ export default function PosWorkspace() {
                   <tr>
                     <td colSpan={5} style={{ textAlign: "center", padding: 28, color: "#64748b" }}>
                       {ar ? "لا توجد مرتجعات مسجلة في الـ POS بعد." : "No POS returns recorded yet."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : tab === "statement" ? (
+        <div style={{ display: "grid", gap: 16 }}>
+          <div
+            className="panel"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "end",
+              flexWrap: "wrap",
+              gap: 12,
+              padding: 14,
+            }}
+          >
+            <div className="customer-form-group" style={{ margin: 0, minWidth: 220 }}>
+              <label>{ar ? "اختر الكاشير" : "Select Cashier"}</label>
+              <select
+                className="form-input"
+                value={selectedCashier}
+                onChange={(e) => setSelectedCashier(e.target.value)}
+              >
+                <option value="ALL">{ar ? "جميع الكاشيرية" : "All Cashiers"}</option>
+                {cashierOptions.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </div>
+
+            <ExportMenu
+              rows={cashierExportRows}
+              fileName="Mizan-Cashier-Statement"
+              title={
+                selectedCashier === "ALL"
+                  ? ar ? "كشف حساب جميع الكاشيرية" : "All Cashiers Statement"
+                  : ar ? `كشف حساب الكاشير - ${selectedCashier}` : `Cashier Statement - ${selectedCashier}`
+              }
+            />
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon blue"><AppIcon name="fa-solid fa-receipt" size={16} /></div>
+              <div>
+                <span>{ar ? "عدد الحركات" : "Transactions"}</span>
+                <h2>{cashierStatement.rows.length}</h2>
+              </div>
+            </div>
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon green"><AppIcon name="fa-solid fa-arrow-trend-up" size={16} /></div>
+              <div>
+                <span>{ar ? "إجمالي المبيعات (+)" : "Total Sales (+)"}</span>
+                <h2>{formatLocalizedMoney(cashierStatement.totalSales, ar, { minDecimals: 2 })}</h2>
+              </div>
+            </div>
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon blue"><AppIcon name="fa-solid fa-rotate-left" size={16} /></div>
+              <div>
+                <span>{ar ? "إجمالي المرتجعات (-)" : "Total Returns (-)"}</span>
+                <h2>{formatLocalizedMoney(cashierStatement.totalReturns, ar, { minDecimals: 2 })}</h2>
+              </div>
+            </div>
+            <div className="stat-card purchases-stat-card">
+              <div className="purchases-stat-icon green"><AppIcon name="fa-solid fa-scale-balanced" size={16} /></div>
+              <div>
+                <span>{ar ? "صافي الرصيد" : "Net Balance"}</span>
+                <h2>{formatLocalizedMoney(cashierStatement.netBalance, ar, { minDecimals: 2 })}</h2>
+              </div>
+            </div>
+          </div>
+
+          <div className="table-wrapper panel">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{ar ? "التاريخ" : "Date"}</th>
+                  <th>{ar ? "رقم المستند" : "Doc #"}</th>
+                  <th>{ar ? "نوع الحركة" : "Type"}</th>
+                  <th>{ar ? "الكاشير" : "Cashier"}</th>
+                  <th>{ar ? "العميل" : "Customer"}</th>
+                  <th>{ar ? "الدفع" : "Payment"}</th>
+                  <th>{ar ? "المبيعات (+)" : "Sales (+)"}</th>
+                  <th>{ar ? "المرتجعات (-)" : "Returns (-)"}</th>
+                  <th>{ar ? "الرصيد التراكمي" : "Running Balance"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cashierStatement.rows.length > 0 ? (
+                  cashierStatement.rows.map(({ doc, isRet, salesAmt, returnAmt, runningBalance }, idx) => (
+                    <tr key={doc.id || doc._id || `cs-${idx}`}>
+                      <td>{String(doc.invoiceDate || "").slice(0, 10)}</td>
+                      <td><strong>{doc.invoiceNumber}</strong></td>
+                      <td>
+                        <span className={`status-badge ${isRet ? "status-pending" : "status-paid"}`}>
+                          {isRet ? (ar ? "مرتجع" : "Return") : ar ? "بيع" : "Sale"}
+                        </span>
+                      </td>
+                      <td>{doc.cashierName || "—"}</td>
+                      <td>{doc.customerName || "—"}</td>
+                      <td>{doc.paymentType || "—"}</td>
+                      <td style={{ color: "#15803d", fontWeight: salesAmt > 0 ? 700 : 400 }}>
+                        {salesAmt > 0 ? formatLocalizedMoney(salesAmt, ar, { minDecimals: 2 }) : "—"}
+                      </td>
+                      <td style={{ color: "#dc2626", fontWeight: returnAmt > 0 ? 700 : 400 }}>
+                        {returnAmt > 0 ? formatLocalizedMoney(returnAmt, ar, { minDecimals: 2 }) : "—"}
+                      </td>
+                      <td><strong>{formatLocalizedMoney(runningBalance, ar, { minDecimals: 2 })}</strong></td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={9} style={{ textAlign: "center", padding: 28, color: "#64748b" }}>
+                      {ar ? "لا توجد حركات مسجلة لهذا الكاشير في الفترة المحددة." : "No transactions found for this cashier."}
                     </td>
                   </tr>
                 )}
