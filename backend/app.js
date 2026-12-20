@@ -7,6 +7,7 @@ const { connectDB } = require("./config/db");
 const createRateLimiter = require("./middleware/rateLimiter");
 const createIdempotencyMiddleware = require("./middleware/idempotency");
 const requestLogger = require("./middleware/requestLogger");
+const { createServerTimingMiddleware } = require("./utils/serverTiming");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const authRoutes = require("./routes/auth");
@@ -119,10 +120,12 @@ function createApp() {
       },
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "X-Company-Id", "X-Branch-Id"],
+      exposedHeaders: ["Server-Timing"],
       credentials: true,
     })
   );
 
+  app.use(createServerTimingMiddleware());
   app.use(requestLogger);
   app.use(
     createRateLimiter({

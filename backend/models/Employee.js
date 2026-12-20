@@ -59,5 +59,6 @@ const employeeSchema = new mongoose.Schema(
 
 employeeSchema.index({ companyId: 1, employeeCode: 1 }, { unique: true });
 employeeSchema.index({ companyId: 1, nationalId: 1 }, { unique: true });
+employeeSchema.index({ companyId: 1, isActive: 1 });
 
 module.exports = mongoose.model("Employee", employeeSchema);

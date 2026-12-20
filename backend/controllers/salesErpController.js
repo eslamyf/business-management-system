@@ -7,6 +7,7 @@ const PosShift = require("../models/PosShift");
 const AppError = require("../errors/AppError");
 const { resolveCompanyId } = require("./orgController");
 const { ensureErpFoundation } = require("../seed/erpSeed");
+const { serializeDecimals } = require("../utils/serverTiming");
 const inventoryService = require("../services/inventoryService");
 const salesErpService = require("../services/salesErpService");
 
@@ -261,14 +262,25 @@ async function listSalesDocuments(req, res, next) {
       ];
     }
 
-    const [items, total] = await Promise.all([
-      SalesInvoice.find(filter)
-        .populate("warehouseId", "code nameAr")
-        .sort({ invoiceDate: -1, createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit),
-      SalesInvoice.countDocuments(filter),
-    ]);
+    const runDb = (fn) =>
+      req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB Invoices") : fn();
+
+    const [rawItems, total] = await runDb(() =>
+      Promise.all([
+        SalesInvoice.find(filter)
+          .select(
+            "invoiceNumber documentType paymentType invoiceDate customerName customerTaxNumber warehouseId cashierName shiftId subTotal totalDiscount totalVat totalWht grandTotal etaStatus etaUuid source lines createdAt updatedAt"
+          )
+          .populate("warehouseId", "code nameAr")
+          .sort({ invoiceDate: -1, createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        SalesInvoice.countDocuments(filter),
+      ])
+    );
+
+    const items = rawItems.map(serializeDecimals);
 
     res.json({
       items,

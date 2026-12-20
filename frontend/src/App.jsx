@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { SkulletProvider } from "skullet/react";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -62,6 +62,25 @@ function DashboardLayout() {
   const handleToggleSidebar = useCallback(() => setSidebarOpen((prev) => !prev), []);
 
   useEscapeKey(sidebarOpen, handleCloseSidebar);
+
+  // Prefetch core navigation chunks during idle time to eliminate route transition waterfall
+  useEffect(() => {
+    const prefetchCoreRoutes = () => {
+      import("./pages/Dashboard").catch(() => {});
+      import("./pages/SalesErp").catch(() => {});
+      import("./pages/GeneralLedger").catch(() => {});
+      import("./pages/Treasury").catch(() => {});
+      import("./pages/PurchasingErp").catch(() => {});
+      import("./pages/FinancialReports").catch(() => {});
+      import("./pages/PosWorkspace").catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(prefetchCoreRoutes, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(prefetchCoreRoutes, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <div

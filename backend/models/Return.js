@@ -56,7 +56,7 @@ const returnSchema = new mongoose.Schema(
   baseSchemaOptions
 );
 
-returnSchema.index({ saleId: 1 });
+returnSchema.index({ saleId: 1, createdAt: -1 });
 returnSchema.index({ date: -1 });
 
 module.exports = mongoose.model("Return", returnSchema);

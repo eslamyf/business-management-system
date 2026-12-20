@@ -200,6 +200,8 @@ const salesInvoiceSchema = new mongoose.Schema(
 
 salesInvoiceSchema.index({ companyId: 1, invoiceNumber: 1 }, { unique: true });
 salesInvoiceSchema.index({ companyId: 1, documentType: 1, invoiceDate: -1 });
+salesInvoiceSchema.index({ companyId: 1, invoiceDate: -1, createdAt: -1 });
+salesInvoiceSchema.index({ companyId: 1, documentType: 1, etaStatus: 1 });
 salesInvoiceSchema.index({ companyId: 1, etaStatus: 1 });
 
 salesInvoiceSchema.statics.DOCUMENT_TYPES = DOCUMENT_TYPES;

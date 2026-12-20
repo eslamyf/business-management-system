@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import API from "./api/axios";
 import { DataContext, useData } from "./context/dataContext";
 import { useAuth } from "./context/authContext";
+import { logFirstRenderAfterData } from "./utils/perfLogger";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export { useData };
@@ -80,8 +81,10 @@ export function DataProvider({ children }) {
     fetchBootstrap()
       .then((next) => {
         if (active) {
+          const readyAt = performance.now();
           setData(next);
           setError(null);
+          logFirstRenderAfterData("bootstrap", readyAt);
         }
       })
       .catch((err) => {

@@ -109,10 +109,16 @@ async function getOverview(req, res, next) {
         err.statusCode === 404 &&
         (req.user?.role === "admin" || req.user?.isSuperAdmin === true)
       ) {
-        const [productsRaw, settingsDoc] = await Promise.all([
-          Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),
-          Setting.findOne({ key: "default" }).lean(),
-        ]);
+        const runPreviewDb = (fn) =>
+          req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB Portal Preview") : fn();
+        const [productsRaw, settingsDoc] = await runPreviewDb(() =>
+          Promise.all([
+            Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),
+            Setting.findOne({ key: "default" })
+              .select("companyName companyNameEn slogan currency")
+              .lean(),
+          ])
+        );
         const products = productsRaw.map((p) => ({
           id: String(p._id),
           name: p.name,
@@ -168,22 +174,32 @@ async function getOverview(req, res, next) {
       throw err;
     }
 
-    const [productsRaw, salesRaw, settingsDoc] = await Promise.all([
-      Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),
-      Sale.find({ customerId: customer._id })
-        .select("-attachments")
-        .sort({ createdAt: -1 })
-        .lean()
-        .limit(300),
-      Setting.findOne({ key: "default" }).lean(),
-    ]);
+    const runDb = (fn) =>
+      req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB Portal Overview") : fn();
+
+    const [productsRaw, salesRaw, settingsDoc] = await runDb(() =>
+      Promise.all([
+        Product.find().select(PUBLIC_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean().limit(500),
+        Sale.find({ customerId: customer._id })
+          .select("productId productName description quantity unitPrice amount status date createdAt")
+          .sort({ createdAt: -1 })
+          .lean()
+          .limit(300),
+        Setting.findOne({ key: "default" })
+          .select("companyName companyNameEn slogan currency")
+          .lean(),
+      ])
+    );
 
     const saleIds = salesRaw.map((s) => s._id);
     const returnsRaw =
       saleIds.length > 0
-        ? await ReturnModel.find({ saleId: { $in: saleIds } })
-            .sort({ createdAt: -1 })
-            .lean()
+        ? await runDb(() =>
+            ReturnModel.find({ saleId: { $in: saleIds } })
+              .select("saleId productName quantity unitPrice amount reason date createdAt")
+              .sort({ createdAt: -1 })
+              .lean()
+          )
         : [];
 
     // Compute already-returned quantities per saleId so UI knows remaining returnable units

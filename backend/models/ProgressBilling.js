@@ -42,5 +42,6 @@ const progressBillingSchema = new mongoose.Schema(
 );
 
 progressBillingSchema.index({ companyId: 1, billingNumber: 1 }, { unique: true });
+progressBillingSchema.index({ companyId: 1, status: 1 });
 
 module.exports = mongoose.model("ProgressBilling", progressBillingSchema);

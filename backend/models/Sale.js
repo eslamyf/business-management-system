@@ -69,7 +69,7 @@ const saleSchema = new mongoose.Schema(
 );
 
 saleSchema.index({ date: -1 });
-saleSchema.index({ customerId: 1 });
+saleSchema.index({ customerId: 1, createdAt: -1 });
 saleSchema.index({ productId: 1 });
 
 module.exports = mongoose.model("Sale", saleSchema);

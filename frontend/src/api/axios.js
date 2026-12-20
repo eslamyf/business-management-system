@@ -1,4 +1,5 @@
 import axios from "axios";
+import { isTrackedPerfUrl, logApiTiming } from "../utils/perfLogger";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
@@ -75,29 +76,38 @@ function buildCacheKey(url = "", config = {}) {
 const rawGet = API.get.bind(API);
 
 API.get = function cachedGet(url, config = {}) {
-  if (!shouldCacheGet(url, config)) {
-    return rawGet(url, config);
-  }
-
   const key = buildCacheKey(url, config);
+  const canCache = shouldCacheGet(url, config);
   const now = Date.now();
-  const cached = getResponseCache.get(key);
+  const tracked = isTrackedPerfUrl(url);
 
-  if (cached && now - cached.timestamp < GET_CACHE_TTL_MS) {
-    return Promise.resolve(cached.response);
+  if (canCache) {
+    const cached = getResponseCache.get(key);
+    if (cached && now - cached.timestamp < GET_CACHE_TTL_MS) {
+      if (tracked) logApiTiming(url, 0, "", true);
+      return Promise.resolve(cached.response);
+    }
   }
 
+  // Deduplicate concurrent identical GET requests (even for uncached endpoints like auth/session)
   if (inflightGetRequests.has(key)) {
     return inflightGetRequests.get(key);
   }
 
+  const startedAt = performance.now();
   const requestPromise = rawGet(url, config)
     .then((response) => {
-      getResponseCache.set(key, { response, timestamp: Date.now() });
-      // Bound cache size cleanly
-      if (getResponseCache.size > 100) {
-        const oldestKey = getResponseCache.keys().next().value;
-        if (oldestKey) getResponseCache.delete(oldestKey);
+      if (tracked) {
+        const st = response.headers?.["server-timing"] || response.headers?.get?.("server-timing") || "";
+        logApiTiming(url, performance.now() - startedAt, st, false);
+      }
+      if (canCache) {
+        getResponseCache.set(key, { response, timestamp: Date.now() });
+        // Bound cache size cleanly
+        if (getResponseCache.size > 100) {
+          const oldestKey = getResponseCache.keys().next().value;
+          if (oldestKey) getResponseCache.delete(oldestKey);
+        }
       }
       return response;
     })

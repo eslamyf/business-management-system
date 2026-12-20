@@ -26,11 +26,14 @@ async function getErpDashboardKpis(req, res, next) {
     const cacheKey = String(companyId);
     const cached = kpiCache.get(cacheKey);
     if (KPI_CACHE_TTL_MS > 0 && cached && Date.now() < cached.expiresAt) {
+      req.serverTiming?.record("cache", 0.1, "KPI Memory Cache Hit");
       res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
       return res.json(cached.data);
     }
 
     const in7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const runDb = (fn) => (req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB KPIs") : fn());
 
     const [
       customersCount,
@@ -49,34 +52,36 @@ async function getErpDashboardKpis(req, res, next) {
       openLeadsCount,
       vatReturn,
       trialBalance,
-    ] = await Promise.all([
-      Customer.countDocuments(),
-      Supplier.countDocuments({ companyId }),
-      Employee.countDocuments({ companyId, isActive: true }),
-      JournalEntry.countDocuments({ companyId }),
-      Voucher.countDocuments({ companyId, voucherType: "PAYMENT" }),
-      Voucher.countDocuments({ companyId, voucherType: "RECEIPT" }),
-      SalesInvoice.countDocuments({ companyId, documentType: { $in: ["TAX_INVOICE", "SERVICE_INVOICE", "POS_RECEIPT"] } }),
-      PurchaseDocument.countDocuments({ companyId, documentType: "SUPPLIER_INVOICE" }),
-      Project.countDocuments({ companyId }),
-      ProgressBilling.countDocuments({ companyId, status: "POSTED" }),
-      SalesInvoice.countDocuments({
-        companyId,
-        documentType: { $in: ["TAX_INVOICE", "SERVICE_INVOICE", "CREDIT_NOTE", "DEBIT_NOTE"] },
-        etaStatus: { $in: ["NOT_SUBMITTED", "INVALID", "REJECTED"] },
-      }),
-      Check.find({
-        companyId,
-        dueDate: { $lte: in7Days },
-        status: { $in: ["UNDER_COLLECTION", "DEPOSITED", "ISSUED"] },
-      })
-        .select("amountBase")
-        .lean(),
-      Product.countDocuments({ $expr: { $lte: ["$stock", "$minStock"] } }),
-      CrmLead.countDocuments({ companyId, stage: { $nin: ["WON", "LOST"] } }),
-      taxEngineService.getVatReturnReport({ companyId }),
-      postingService.getTrialBalance({ companyId }),
-    ]);
+    ] = await runDb(() =>
+      Promise.all([
+        Customer.countDocuments(),
+        Supplier.countDocuments({ companyId }),
+        Employee.countDocuments({ companyId, isActive: true }),
+        JournalEntry.countDocuments({ companyId }),
+        Voucher.countDocuments({ companyId, voucherType: "PAYMENT" }),
+        Voucher.countDocuments({ companyId, voucherType: "RECEIPT" }),
+        SalesInvoice.countDocuments({ companyId, documentType: { $in: ["TAX_INVOICE", "SERVICE_INVOICE", "POS_RECEIPT"] } }),
+        PurchaseDocument.countDocuments({ companyId, documentType: "SUPPLIER_INVOICE" }),
+        Project.countDocuments({ companyId }),
+        ProgressBilling.countDocuments({ companyId, status: "POSTED" }),
+        SalesInvoice.countDocuments({
+          companyId,
+          documentType: { $in: ["TAX_INVOICE", "SERVICE_INVOICE", "CREDIT_NOTE", "DEBIT_NOTE"] },
+          etaStatus: { $in: ["NOT_SUBMITTED", "INVALID", "REJECTED"] },
+        }),
+        Check.find({
+          companyId,
+          dueDate: { $lte: in7Days },
+          status: { $in: ["UNDER_COLLECTION", "DEPOSITED", "ISSUED"] },
+        })
+          .select("amountBase")
+          .lean(),
+        Product.countDocuments({ $expr: { $lte: ["$stock", "$minStock"] } }),
+        CrmLead.countDocuments({ companyId, stage: { $nin: ["WON", "LOST"] } }),
+        taxEngineService.getVatReturnReport({ companyId }),
+        postingService.getTrialBalance({ companyId }),
+      ])
+    );
 
     const checksDueSoonTotal = checksDueSoon.reduce(
       (sum, c) => sum + Number(c.amountBase?.toString?.() || c.amountBase || 0),

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import API, { clearApiCache, setApiCacheScope } from "./api/axios";
 import { AuthContext } from "./context/authContext";
+import { logFirstRenderAfterData } from "./utils/perfLogger";
 
 // Deduplicate concurrent session checks (prevents double calls under StrictMode/fast remounts)
 let inFlightSessionPromise = null;
@@ -87,7 +88,11 @@ export function AuthProvider({ children }) {
 
     fetchCurrentSession()
       .then((resolvedUser) => {
-        if (active) setUser(resolvedUser);
+        if (active) {
+          const readyAt = performance.now();
+          setUser(resolvedUser);
+          logFirstRenderAfterData("auth/session", readyAt);
+        }
       })
       .finally(() => {
         if (active) setAuthLoading(false);
