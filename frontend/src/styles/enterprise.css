@@ -331,6 +331,8 @@ table th,
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  position: relative;
+  z-index: 40;
 }
 
 .navbar-left {
@@ -2072,20 +2074,27 @@ table th,
 }
 
 .breadcrumb-dropdown {
-  min-width: 220px;
   top: calc(100% + 6px);
   inset-inline-start: 0;
-  right: auto;
-  z-index: 60;
+  inset-inline-end: auto;
+  min-width: 230px;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 32px));
+  padding: 6px;
+  z-index: 1200;
 }
 
 .breadcrumb-dropdown .nav-dropdown-item {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .breadcrumb-dropdown .nav-dropdown-item.active-route {
