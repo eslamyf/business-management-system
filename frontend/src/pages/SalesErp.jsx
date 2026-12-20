@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -258,7 +259,7 @@ export default function SalesErp() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{isArabic ? "جاري تحميل المبيعات الضريبية والمخازن..." : "Loading Tax Sales & Warehouses..."}</span>
       </div>
     );
@@ -310,7 +311,7 @@ export default function SalesErp() {
               setShowDocModal(true);
             }}
           >
-            <i className="fa-solid fa-cash-register" aria-hidden="true" /> POS
+            <AppIcon name="fa-solid fa-cash-register" size={15} /> POS
           </button>
         </div>
       </div>
@@ -327,7 +328,7 @@ export default function SalesErp() {
             className={activeTab === t.id ? "primary-btn" : "pagination-btn"}
             onClick={() => setActiveTab(t.id)}
           >
-            <i className={`fa-solid ${t.icon}`} aria-hidden="true" /> {isArabic ? t.ar : t.en}
+            <AppIcon name={t.icon} size={14} /> {isArabic ? t.ar : t.en}
           </button>
         ))}
       </div>
@@ -397,7 +398,7 @@ export default function SalesErp() {
                               style={{ padding: "4px 8px", fontSize: "0.78rem" }}
                               onClick={() => openTaxInvoicePrintWindow(doc, company || {})}
                             >
-                              <i className="fa-solid fa-print" aria-hidden="true" />
+                              <AppIcon name="fa-solid fa-print" size={15} />
                             </button>
                             {(doc.documentType === "QUOTATION" || doc.documentType === "SALES_ORDER") && doc.status !== "CONVERTED" && (
                               <button
@@ -605,7 +606,7 @@ export default function SalesErp() {
                 <button type="button" className="pagination-btn" onClick={() => setShowDocModal(false)}>{isArabic ? "إلغاء" : "Cancel"}</button>
                 <button type="submit" className="pagination-btn" disabled={submitting}>{isArabic ? "حفظ وترحيل" : "Save & Post"}</button>
                 <button type="button" className="primary-btn" disabled={submitting} onClick={(e) => handleCreateDocument(e, true)}>
-                  <i className="fa-solid fa-print" aria-hidden="true" /> {isArabic ? "حفظ وطباعة" : "Save & Print"}
+                  <AppIcon name="fa-solid fa-print" size={15} /> {isArabic ? "حفظ وطباعة" : "Save & Print"}
                 </button>
               </div>
             </form>

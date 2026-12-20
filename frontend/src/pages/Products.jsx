@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
 import { useAuth } from "../context/authContext";
@@ -188,14 +189,14 @@ export default function Products() {
         </div>
 
         <button type="button" className="add-product-btn" onClick={openAddModal}>
-          <i className="fa-solid fa-plus" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-plus" size={15} />
           {ar ? "إضافة منتج جديد" : "Add New Product"}
         </button>
       </div>
 
       <div className="products-stats">
         <div className="product-stat-card">
-          <div className="product-stat-icon blue"><i className="fa-solid fa-box-open" aria-hidden="true" /></div>
+          <div className="product-stat-icon blue"><AppIcon name="fa-solid fa-box-open" size={15} /></div>
           <div>
             <span>{ar ? "إجمالي المنتجات" : "Total Products"}</span>
             <h2>{products.length}</h2>
@@ -204,7 +205,7 @@ export default function Products() {
         </div>
 
         <div className="product-stat-card">
-          <div className="product-stat-icon purple"><i className="fa-solid fa-cubes" aria-hidden="true" /></div>
+          <div className="product-stat-icon purple"><AppIcon name="fa-solid fa-cubes" size={15} /></div>
           <div>
             <span>{ar ? "إجمالي المخزون" : "Total Stock"}</span>
             <h2>{totalStock}</h2>
@@ -213,7 +214,7 @@ export default function Products() {
         </div>
 
         <div className="product-stat-card">
-          <div className="product-stat-icon green"><i className="fa-solid fa-coins" aria-hidden="true" /></div>
+          <div className="product-stat-icon green"><AppIcon name="fa-solid fa-coins" size={15} /></div>
           <div>
             <span>{ar ? "قيمة المخزون" : "Inventory Value"}</span>
             <h2>{totalValue.toLocaleString()} <small>EGP</small></h2>
@@ -222,7 +223,7 @@ export default function Products() {
         </div>
 
         <div className="product-stat-card">
-          <div className="product-stat-icon orange"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /></div>
+          <div className="product-stat-icon orange"><AppIcon name="fa-solid fa-triangle-exclamation" size={15} /></div>
           <div>
             <span>{ar ? "مخزون منخفض" : "Low Stock"}</span>
             <h2>{lowStock}</h2>
@@ -244,7 +245,7 @@ export default function Products() {
 
           <div className="products-controls">
             <div className="products-search">
-              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-magnifying-glass" size={15} />
               <input
                 type="text"
                 placeholder={ar ? "ابحث عن منتج..." : "Search products..."}
@@ -291,7 +292,7 @@ export default function Products() {
                     <td>
                       <div className="product-name-cell">
                         <div className="product-avatar">
-                          <i className="fa-solid fa-box" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-box" size={15} />
                         </div>
                         <div>
                           <strong>{product.name}</strong>
@@ -336,7 +337,7 @@ export default function Products() {
                           className="table-action-btn"
                           onClick={() => openEditModal(product)}
                         >
-                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-pen-to-square" size={15} />
                           {ar ? "تعديل" : "Edit"}
                         </button>
                         {canDelete && (
@@ -346,7 +347,7 @@ export default function Products() {
                             onClick={() => handleDelete(product)}
                             aria-label={ar ? "حذف" : "Delete"}
                           >
-                            <i className="fa-solid fa-trash" aria-hidden="true" />
+                            <AppIcon name="fa-solid fa-trash" size={15} />
                           </button>
                         )}
                       </div>
@@ -356,7 +357,7 @@ export default function Products() {
               ) : (
                 <tr>
                   <td colSpan="6" className="products-empty">
-                    <span><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /></span>
+                    <span><AppIcon name="fa-solid fa-magnifying-glass" size={15} /></span>
                     <strong>{ar ? "لا توجد منتجات" : "No products found"}</strong>
                     <small>
                       {ar

@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -163,7 +164,7 @@ export default function TaxEta() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{isArabic ? "جاري تحميل الضرائب والفاتورة الإلكترونية..." : "Loading Taxes & ETA..."}</span>
       </div>
     );
@@ -194,7 +195,7 @@ export default function TaxEta() {
             className={activeTab === t.id ? "primary-btn" : "pagination-btn"}
             onClick={() => setActiveTab(t.id)}
           >
-            <i className={`fa-solid ${t.icon}`} aria-hidden="true" /> {isArabic ? t.ar : t.en}
+            <AppIcon name={t.icon} size={14} /> {isArabic ? t.ar : t.en}
           </button>
         ))}
       </div>

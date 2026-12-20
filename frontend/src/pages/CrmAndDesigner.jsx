@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/axios";
@@ -184,7 +185,7 @@ export default function CrmAndDesigner() {
           </p>
         </div>
         <button type="button" className="pagination-btn" onClick={() => loadKpis()} disabled={kpisLoading}>
-          <i className={`fa-solid ${kpisLoading ? "fa-spinner fa-spin" : "fa-rotate-right"}`} aria-hidden="true" />{" "}
+          <AppIcon name={kpisLoading ? "fa-spinner fa-spin" : "fa-rotate-right"} size={14} />{" "}
           {isArabic ? "تحديث" : "Refresh"}
         </button>
       </div>
@@ -196,7 +197,7 @@ export default function CrmAndDesigner() {
           { id: "designer", ar: "تصميم المستندات", en: "Document Designer", icon: "fa-palette" },
         ].map((t) => (
           <button key={t.id} type="button" className={activeTab === t.id ? "primary-btn" : "pagination-btn"} onClick={() => handleTabChange(t.id)}>
-            <i className={`fa-solid ${t.icon}`} aria-hidden="true" /> {isArabic ? t.ar : t.en}
+            <AppIcon name={t.icon} size={14} /> {isArabic ? t.ar : t.en}
           </button>
         ))}
       </div>
@@ -205,7 +206,7 @@ export default function CrmAndDesigner() {
       {activeTab === "kpis" && (
         kpisLoading && !kpis ? (
           <div className="fullpage-loader" style={{ minHeight: "220px" }} role="status">
-            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
             <span>{isArabic ? "جاري جلب مؤشرات ERP..." : "Loading ERP KPIs..."}</span>
           </div>
         ) : kpis ? (
@@ -259,7 +260,7 @@ export default function CrmAndDesigner() {
       {activeTab === "crm" && (
         leadsLoading && !leadsLoaded ? (
           <div className="fullpage-loader" style={{ minHeight: "220px" }} role="status">
-            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
             <span>{isArabic ? "جاري تحميل الفرص البيعية..." : "Loading CRM leads..."}</span>
           </div>
         ) : (
@@ -320,7 +321,7 @@ export default function CrmAndDesigner() {
       {activeTab === "designer" && (
         templatesLoading && !templatesLoaded ? (
           <div className="fullpage-loader" style={{ minHeight: "220px" }} role="status">
-            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
             <span>{isArabic ? "جاري تحميل قوالب الطباعة..." : "Loading templates..."}</span>
           </div>
         ) : (

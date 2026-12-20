@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -322,7 +323,7 @@ export default function Treasury() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{isArabic ? "جاري تحميل الصندوق والبنوك..." : "Loading Treasury..."}</span>
       </div>
     );
@@ -364,7 +365,7 @@ export default function Treasury() {
               setShowVoucherModal(true);
             }}
           >
-            <i className="fa-solid fa-arrow-up-from-bracket" aria-hidden="true" />{" "}
+            <AppIcon name="fa-solid fa-arrow-up-from-bracket" size={15} />{" "}
             {isArabic ? "+ سند صرف" : "+ Payment Voucher"}
           </button>
           <button
@@ -375,7 +376,7 @@ export default function Treasury() {
               setShowVoucherModal(true);
             }}
           >
-            <i className="fa-solid fa-arrow-down-to-bracket" aria-hidden="true" />{" "}
+            <AppIcon name="fa-solid fa-arrow-down-to-bracket" size={15} />{" "}
             {isArabic ? "+ سند قبض" : "+ Receipt Voucher"}
           </button>
         </div>
@@ -390,7 +391,7 @@ export default function Treasury() {
               <div key={m.id} className="card" style={{ padding: "12px 14px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#475569", fontSize: "0.85rem" }}>
                   <span>{isArabic ? m.ar : m.en}</span>
-                  <i className={`fa-solid ${m.icon}`} aria-hidden="true" />
+                  <AppIcon name={m.icon} size={16} />
                 </div>
                 <div style={{ fontSize: "1.1rem", fontWeight: 700, marginTop: "6px" }}>
                   {formatLocalizedMoney(st.total, isArabic, { minDecimals: 2 })}
@@ -418,7 +419,7 @@ export default function Treasury() {
             className={activeTab === tab.id ? "primary-btn" : "pagination-btn"}
             onClick={() => setActiveTab(tab.id)}
           >
-            <i className={`fa-solid ${tab.icon}`} aria-hidden="true" /> {isArabic ? tab.ar : tab.en}
+            <AppIcon name={tab.icon} size={14} /> {isArabic ? tab.ar : tab.en}
           </button>
         ))}
       </div>
@@ -489,7 +490,7 @@ export default function Treasury() {
                             onClick={() => openVoucherPrintWindow(v, company || {})}
                             title={isArabic ? "طباعة / PDF" : "Print / PDF"}
                           >
-                            <i className="fa-solid fa-print" aria-hidden="true" />
+                            <AppIcon name="fa-solid fa-print" size={15} />
                           </button>
                           <button
                             type="button"
@@ -498,7 +499,7 @@ export default function Treasury() {
                             onClick={() => handleWhatsAppShare(v)}
                             title="WhatsApp"
                           >
-                            <i className="fa-brands fa-whatsapp" aria-hidden="true" />
+                            <AppIcon name="fa-brands fa-whatsapp" size={15} />
                           </button>
                           {v.status === "POSTED" && (
                             <button
@@ -868,7 +869,7 @@ export default function Treasury() {
                   {isArabic ? "حفظ وترحيل" : "Save & Post"}
                 </button>
                 <button type="button" className="primary-btn" disabled={submitting} onClick={(e) => handleSaveVoucher(e, true)}>
-                  <i className="fa-solid fa-print" aria-hidden="true" /> {isArabic ? "حفظ وطباعة" : "Save & Print"}
+                  <AppIcon name="fa-solid fa-print" size={15} /> {isArabic ? "حفظ وطباعة" : "Save & Print"}
                 </button>
               </div>
             </form>

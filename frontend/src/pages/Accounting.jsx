@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
@@ -222,7 +223,7 @@ export default function Accounting() {
         {statCards.map((card) => (
           <div className="stat-card accounting-stat-card" key={card.label}>
             <div className={`accounting-stat-icon ${card.tone}`}>
-              <i className={card.icon} aria-hidden="true" />
+              <AppIcon name={card.icon} size={15} />
             </div>
 
             <div>
@@ -304,7 +305,7 @@ export default function Accounting() {
 
           <div className="accounting-table-tools">
             <div className="accounting-search">
-              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-magnifying-glass" size={15} />
 
               <input
                 value={search}
@@ -398,7 +399,7 @@ export default function Accounting() {
               ) : (
                 <tr>
                   <td colSpan="7" className="accounting-empty">
-                    <span><i className="fa-solid fa-file-invoice-dollar" aria-hidden="true" /></span>
+                    <span><AppIcon name="fa-solid fa-file-invoice-dollar" size={15} /></span>
 
                     <strong>
                       {ar ? "لا توجد عمليات مطابقة" : "No matching transactions"}

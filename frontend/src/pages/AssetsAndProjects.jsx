@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -177,7 +178,7 @@ export default function AssetsAndProjects() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{isArabic ? "جاري تحميل الأصول والمشاريع..." : "Loading Assets & Projects..."}</span>
       </div>
     );
@@ -225,10 +226,10 @@ export default function AssetsAndProjects() {
 
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
         <button type="button" className={activeTab === "assets" ? "primary-btn" : "pagination-btn"} onClick={() => setActiveTab("assets")}>
-          <i className="fa-solid fa-building" aria-hidden="true" /> {isArabic ? `الأصول الثابتة (${assets.length})` : `Fixed Assets (${assets.length})`}
+          <AppIcon name="fa-solid fa-building" size={15} /> {isArabic ? `الأصول الثابتة (${assets.length})` : `Fixed Assets (${assets.length})`}
         </button>
         <button type="button" className={activeTab === "projects" ? "primary-btn" : "pagination-btn"} onClick={() => setActiveTab("projects")}>
-          <i className="fa-solid fa-helmet-safety" aria-hidden="true" /> {isArabic ? `المشاريع والمستخلصات (${projects.length})` : `Projects & Billings (${projects.length})`}
+          <AppIcon name="fa-solid fa-helmet-safety" size={15} /> {isArabic ? `المشاريع والمستخلصات (${projects.length})` : `Projects & Billings (${projects.length})`}
         </button>
       </div>
 

@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -210,7 +211,7 @@ export default function MasterData() {
   if (loading) {
     return (
       <div className="fullpage-loader">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{ar ? "جاري التحميل..." : "Loading..."}</span>
       </div>
     );
@@ -303,7 +304,7 @@ export default function MasterData() {
                             className="pagination-btn"
                             onClick={() => setEditingRole(role)}
                           >
-                            <i className="fa-solid fa-sliders" aria-hidden="true" />
+                            <AppIcon name="fa-solid fa-sliders" size={15} />
                             <span>{ar ? "تعديل الصلاحيات" : "Edit Permissions"}</span>
                           </button>
                         )}
@@ -502,7 +503,7 @@ export default function MasterData() {
             )}
 
             <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>
-              <i className="fa-solid fa-user-plus" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-user-plus" size={15} />
               <span>{ar ? "إضافة مستخدم" : "Add User"}</span>
             </button>
           </form>

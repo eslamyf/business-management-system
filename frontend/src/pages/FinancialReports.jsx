@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -104,7 +105,7 @@ export default function FinancialReports() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{isArabic ? "جاري تحميل التقارير المالية..." : "Loading Financial Reports..."}</span>
       </div>
     );
@@ -140,7 +141,7 @@ export default function FinancialReports() {
             onChange={(e) => setToDate(e.target.value)}
           />
           <button type="button" className="primary-btn" onClick={() => loadStatements()}>
-            <i className="fa-solid fa-rotate" aria-hidden="true" /> {isArabic ? "تحديث" : "Refresh"}
+            <AppIcon name="fa-solid fa-rotate" size={15} /> {isArabic ? "تحديث" : "Refresh"}
           </button>
         </div>
       </div>
@@ -160,7 +161,7 @@ export default function FinancialReports() {
             className={activeTab === t.id ? "primary-btn" : "pagination-btn"}
             onClick={() => setActiveTab(t.id)}
           >
-            <i className={`fa-solid ${t.icon}`} aria-hidden="true" /> {isArabic ? t.ar : t.en}
+            <AppIcon name={t.icon} size={14} /> {isArabic ? t.ar : t.en}
           </button>
         ))}
       </div>

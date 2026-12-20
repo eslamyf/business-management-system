@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useState } from "react";
 import { useAuth } from "../context/authContext";
 import { useData } from "../context/dataContext";
@@ -170,7 +171,7 @@ export default function Settings() {
             </div>
 
             <button type="submit" className="primary-btn" disabled={savingProfile}>
-              <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-floppy-disk" size={15} />
               <span>
                 {savingProfile
                   ? ar ? "جاري الحفظ..." : "Saving..."
@@ -249,7 +250,7 @@ export default function Settings() {
               </div>
 
               <button type="submit" className="primary-btn" disabled={savingCompany}>
-                <i className="fa-solid fa-check" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-check" size={15} />
                 <span>
                   {savingCompany
                     ? ar ? "جاري الحفظ..." : "Saving..."

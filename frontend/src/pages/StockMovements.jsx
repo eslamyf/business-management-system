@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import { useLanguage } from "../context/languageContext";
 import { useData } from "../context/dataContext";
@@ -242,7 +243,7 @@ export default function StockMovements() {
 
       <div className="purchases-stats">
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon blue"><i className="fa-solid fa-right-left" aria-hidden="true" /></div>
+          <div className="purchases-stat-icon blue"><AppIcon name="fa-solid fa-right-left" size={15} /></div>
           <div>
             <span>{ar ? "إجمالي الحركات" : "Total Movements"}</span>
             <h2>{stockMovements.length}</h2>
@@ -251,7 +252,7 @@ export default function StockMovements() {
         </div>
 
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon green"><i className="fa-solid fa-arrow-down" aria-hidden="true" /></div>
+          <div className="purchases-stat-icon green"><AppIcon name="fa-solid fa-arrow-down" size={15} /></div>
           <div>
             <span>{ar ? "إجمالي الدخول" : "Total Stock In"}</span>
             <h2>{totalIn.toLocaleString()}</h2>
@@ -260,7 +261,7 @@ export default function StockMovements() {
         </div>
 
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon orange"><i className="fa-solid fa-arrow-up" aria-hidden="true" /></div>
+          <div className="purchases-stat-icon orange"><AppIcon name="fa-solid fa-arrow-up" size={15} /></div>
           <div>
             <span>{ar ? "إجمالي الخروج" : "Total Stock Out"}</span>
             <h2>{totalOut.toLocaleString()}</h2>
@@ -269,7 +270,7 @@ export default function StockMovements() {
         </div>
 
         <div className="stat-card purchases-stat-card">
-          <div className="purchases-stat-icon purple"><i className="fa-solid fa-sliders" aria-hidden="true" /></div>
+          <div className="purchases-stat-icon purple"><AppIcon name="fa-solid fa-sliders" size={15} /></div>
           <div>
             <span>{ar ? "تعديلات المخزون" : "Stock Adjustments"}</span>
             <h2>{totalAdjustments}</h2>
@@ -290,7 +291,7 @@ export default function StockMovements() {
           </div>
 
           <div className="purchases-search-box">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-magnifying-glass" size={15} />
             <input
               type="text"
               value={search}
@@ -307,7 +308,7 @@ export default function StockMovements() {
                 onClick={() => setSearch("")}
                 aria-label={ar ? "مسح البحث" : "Clear search"}
               >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-xmark" size={15} />
               </button>
             )}
           </div>
@@ -504,7 +505,7 @@ export default function StockMovements() {
               ) : (
                 <tr>
                   <td colSpan="7" className="purchases-empty">
-                    <span><i className="fa-solid fa-right-left" aria-hidden="true" /></span>
+                    <span><AppIcon name="fa-solid fa-right-left" size={15} /></span>
                     <strong>
                       {hasActiveFilters
                         ? ar ? "لا توجد نتائج" : "No results found"

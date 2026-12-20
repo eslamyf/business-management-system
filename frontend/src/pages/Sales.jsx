@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
 import PrintPreviewModal from "../components/PrintPreviewModal";
@@ -328,7 +329,7 @@ export default function Sales() {
           className="erp-btn-primary"
           onClick={openAddModal}
         >
-          <i className="fa-solid fa-plus" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-plus" size={15} />
           <span>{ar ? "فاتورة بيع جديدة" : "New Sales Invoice"}</span>
         </button>
       </div>
@@ -423,7 +424,7 @@ export default function Sales() {
         </div>
 
         <button type="button" className="erp-btn-secondary" onClick={resetFilters}>
-          <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-rotate-left" size={15} />
           <span>{ar ? "إعادة ضبط" : "Reset"}</span>
         </button>
       </section>
@@ -433,7 +434,7 @@ export default function Sales() {
         <div className="erp-table-toolbar">
           <div className="erp-toolbar-group">
             <button type="button" className="erp-btn-export" onClick={handleExportList}>
-              <i className="fa-solid fa-file-excel" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-file-excel" size={15} />
               <span>{ar ? "تصدير" : "Export"}</span>
             </button>
             <span className="erp-count-chip">
@@ -443,7 +444,7 @@ export default function Sales() {
 
           <div className="erp-toolbar-group">
             <button type="button" className="erp-btn-primary" onClick={openAddModal}>
-              <i className="fa-solid fa-plus" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-plus" size={15} />
               <span>{ar ? "إضافة" : "Add"}</span>
             </button>
           </div>
@@ -504,7 +505,7 @@ export default function Sales() {
                           className="table-action-btn print"
                           onClick={() => openPreview(sale)}
                         >
-                          <i className="fa-solid fa-print" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-print" size={15} />
                           <span>{ar ? "طباعة" : "Print"}</span>
                         </button>
 
@@ -513,7 +514,7 @@ export default function Sales() {
                           className="table-action-btn"
                           onClick={() => openEditModal(sale)}
                         >
-                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-pen-to-square" size={15} />
                           <span>{ar ? "تعديل" : "Edit"}</span>
                         </button>
 
@@ -524,7 +525,7 @@ export default function Sales() {
                             onClick={() => handleDelete(sale)}
                             aria-label={ar ? "حذف" : "Delete"}
                           >
-                            <i className="fa-solid fa-trash" aria-hidden="true" />
+                            <AppIcon name="fa-solid fa-trash" size={15} />
                           </button>
                         )}
                       </div>

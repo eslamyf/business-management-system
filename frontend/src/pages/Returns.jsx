@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
 import { useLanguage } from "../context/languageContext";
@@ -169,14 +170,14 @@ export default function Returns() {
           onClick={() => setShowModal(true)}
           disabled={availableSales.length === 0}
         >
-          <i className="fa-solid fa-plus" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-plus" size={15} />
           {ar ? "تسجيل مرتجع" : "Create Return"}
         </button>
       </div>
 
       <div className="sales-stats">
         <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon blue"><i className="fa-solid fa-rotate-left" aria-hidden="true" /></div>
+          <div className="sales-stat-icon blue"><AppIcon name="fa-solid fa-rotate-left" size={15} /></div>
           <div>
             <span>{ar ? "عدد المرتجعات" : "Total Returns"}</span>
             <h2>{returns.length}</h2>
@@ -185,7 +186,7 @@ export default function Returns() {
         </div>
 
         <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon purple"><i className="fa-solid fa-boxes-stacked" aria-hidden="true" /></div>
+          <div className="sales-stat-icon purple"><AppIcon name="fa-solid fa-boxes-stacked" size={15} /></div>
           <div>
             <span>{ar ? "الكميات المرتجعة" : "Returned Units"}</span>
             <h2>{returnedUnits}</h2>
@@ -194,7 +195,7 @@ export default function Returns() {
         </div>
 
         <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon green"><i className="fa-solid fa-coins" aria-hidden="true" /></div>
+          <div className="sales-stat-icon green"><AppIcon name="fa-solid fa-coins" size={15} /></div>
           <div>
             <span>{ar ? "قيمة المرتجعات" : "Returns Value"}</span>
             <h2>{formatMoney(totalReturns)}</h2>
@@ -203,7 +204,7 @@ export default function Returns() {
         </div>
 
         <div className="stat-card sales-stat-card">
-          <div className="sales-stat-icon orange"><i className="fa-solid fa-clock" aria-hidden="true" /></div>
+          <div className="sales-stat-icon orange"><AppIcon name="fa-solid fa-clock" size={15} /></div>
           <div>
             <span>{ar ? "مرتجعات اليوم" : "Today's Returns"}</span>
             <h2>{formatMoney(todayReturns)}</h2>
@@ -224,7 +225,7 @@ export default function Returns() {
           </div>
 
           <div className="sales-search-box">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-magnifying-glass" size={15} />
             <input
               value={search}
               onChange={(e) => {
@@ -247,7 +248,7 @@ export default function Returns() {
                 }}
                 aria-label={ar ? "مسح البحث" : "Clear search"}
               >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-xmark" size={15} />
               </button>
             )}
           </div>
@@ -287,7 +288,7 @@ export default function Returns() {
               ) : (
                 <tr>
                   <td colSpan="7" className="sales-empty">
-                    <span><i className="fa-solid fa-rotate-left" aria-hidden="true" /></span>
+                    <span><AppIcon name="fa-solid fa-rotate-left" size={15} /></span>
                     <strong>{ar ? "لا توجد مرتجعات" : "No returns found"}</strong>
                     <small>
                       {ar

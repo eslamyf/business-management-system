@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
 import { useAuth } from "../context/authContext";
@@ -201,14 +202,14 @@ export default function Customers() {
           className="primary-btn customers-add-btn"
           onClick={openAddModal}
         >
-          <i className="fa-solid fa-plus" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-plus" size={15} />
           {ar ? "إضافة عميل جديد" : "Add New Customer"}
         </button>
       </div>
 
       <div className="customers-stats">
         <div className="stat-card customer-stat-card">
-          <div className="customer-stat-icon blue"><i className="fa-solid fa-users" aria-hidden="true" /></div>
+          <div className="customer-stat-icon blue"><AppIcon name="fa-solid fa-users" size={15} /></div>
           <div>
             <span>{ar ? "إجمالي العملاء" : "Total Customers"}</span>
             <h2>{customers.length}</h2>
@@ -217,7 +218,7 @@ export default function Customers() {
         </div>
 
         <div className="stat-card customer-stat-card">
-          <div className="customer-stat-icon green"><i className="fa-solid fa-user-check" aria-hidden="true" /></div>
+          <div className="customer-stat-icon green"><AppIcon name="fa-solid fa-user-check" size={15} /></div>
           <div>
             <span>{ar ? "العملاء النشطون" : "Active Customers"}</span>
             <h2>{activeCount}</h2>
@@ -226,7 +227,7 @@ export default function Customers() {
         </div>
 
         <div className="stat-card customer-stat-card">
-          <div className="customer-stat-icon purple"><i className="fa-solid fa-user-plus" aria-hidden="true" /></div>
+          <div className="customer-stat-icon purple"><AppIcon name="fa-solid fa-user-plus" size={15} /></div>
           <div>
             <span>{ar ? "عملاء جدد هذا الشهر" : "New This Month"}</span>
             <h2>{newCustomersCount}</h2>
@@ -247,7 +248,7 @@ export default function Customers() {
           </div>
 
           <div className="customer-search-box">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-magnifying-glass" size={15} />
             <input
               placeholder={ar ? "ابحث عن عميل..." : "Search customers..."}
               value={search}
@@ -265,7 +266,7 @@ export default function Customers() {
                 }}
                 aria-label={ar ? "مسح البحث" : "Clear search"}
               >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-xmark" size={15} />
               </button>
             )}
           </div>
@@ -327,7 +328,7 @@ export default function Customers() {
                           className="customer-view-btn"
                           onClick={() => handleViewCustomer(customer)}
                         >
-                          <i className="fa-solid fa-eye" aria-hidden="true" style={{ fontSize: "12px" }} />
+                          <AppIcon name="fa-eye" size={12} />
                           <span>{ar ? "عرض" : "View"}</span>
                         </button>
 
@@ -336,7 +337,7 @@ export default function Customers() {
                           className="table-action-btn"
                           onClick={() => openEditModal(customer)}
                         >
-                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-pen-to-square" size={15} />
                           <span>{ar ? "تعديل" : "Edit"}</span>
                         </button>
 
@@ -347,7 +348,7 @@ export default function Customers() {
                             onClick={() => handleDelete(customer)}
                             aria-label={ar ? "حذف العميل" : "Delete customer"}
                           >
-                            <i className="fa-solid fa-trash" aria-hidden="true" />
+                            <AppIcon name="fa-solid fa-trash" size={15} />
                             <span>{ar ? "حذف" : "Delete"}</span>
                           </button>
                         )}
@@ -358,7 +359,7 @@ export default function Customers() {
               ) : (
                 <tr>
                   <td colSpan="5" className="customers-empty">
-                    <span><i className="fa-solid fa-magnifying-glass" aria-hidden="true" /></span>
+                    <span><AppIcon name="fa-solid fa-magnifying-glass" size={15} /></span>
                     <strong>{ar ? "لا توجد نتائج" : "No results found"}</strong>
                     <small>
                       {ar
@@ -426,44 +427,44 @@ export default function Customers() {
                 onClick={closeDetails}
                 aria-label={ar ? "إغلاق" : "Close"}
               >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-xmark" size={15} />
               </button>
             </div>
 
             <div className="customer-kpi-strip">
               <div className="customer-kpi-box blue">
-                <span><i className="fa-solid fa-bag-shopping" aria-hidden="true" /> {ar ? "إجمالي الطلبات" : "Total Orders"}</span>
+                <span><AppIcon name="fa-solid fa-bag-shopping" size={15} /> {ar ? "إجمالي الطلبات" : "Total Orders"}</span>
                 <strong>{viewingCustomer.stats?.invoiceCount ?? viewingCustomer.orders ?? 0}</strong>
               </div>
               <div className="customer-kpi-box purple">
-                <span><i className="fa-solid fa-coins" aria-hidden="true" /> {ar ? "إجمالي المشتريات" : "Total Spent"}</span>
+                <span><AppIcon name="fa-solid fa-coins" size={15} /> {ar ? "إجمالي المشتريات" : "Total Spent"}</span>
                 <strong>{formatCurrencyEGP(viewingCustomer.stats?.totalSpent || 0)}</strong>
               </div>
               <div className="customer-kpi-box green">
-                <span><i className="fa-solid fa-circle-check" aria-hidden="true" /> {ar ? "المدفوع" : "Paid"}</span>
+                <span><AppIcon name="fa-solid fa-circle-check" size={15} /> {ar ? "المدفوع" : "Paid"}</span>
                 <strong>{formatCurrencyEGP(viewingCustomer.stats?.paidAmount || 0)}</strong>
               </div>
               <div className="customer-kpi-box orange">
-                <span><i className="fa-solid fa-clock" aria-hidden="true" /> {ar ? "المستحقات المعلّقة" : "Pending Balance"}</span>
+                <span><AppIcon name="fa-solid fa-clock" size={15} /> {ar ? "المستحقات المعلّقة" : "Pending Balance"}</span>
                 <strong>{formatCurrencyEGP(viewingCustomer.stats?.pendingAmount || 0)}</strong>
               </div>
             </div>
 
             <div className="details-info-grid">
               <div>
-                <span><i className="fa-solid fa-phone" aria-hidden="true" /> {ar ? "رقم الهاتف" : "Phone"}</span>
+                <span><AppIcon name="fa-solid fa-phone" size={15} /> {ar ? "رقم الهاتف" : "Phone"}</span>
                 <strong>{viewingCustomer.phone || "—"}</strong>
               </div>
               <div>
-                <span><i className="fa-solid fa-envelope" aria-hidden="true" /> {ar ? "البريد الإلكتروني" : "Email"}</span>
+                <span><AppIcon name="fa-solid fa-envelope" size={15} /> {ar ? "البريد الإلكتروني" : "Email"}</span>
                 <strong>{viewingCustomer.email || "—"}</strong>
               </div>
               <div>
-                <span><i className="fa-solid fa-location-dot" aria-hidden="true" /> {ar ? "العنوان" : "Address"}</span>
+                <span><AppIcon name="fa-solid fa-location-dot" size={15} /> {ar ? "العنوان" : "Address"}</span>
                 <strong>{viewingCustomer.address || "—"}</strong>
               </div>
               <div>
-                <span><i className="fa-solid fa-calendar-plus" aria-hidden="true" /> {ar ? "تاريخ التسجيل" : "Joined Date"}</span>
+                <span><AppIcon name="fa-solid fa-calendar-plus" size={15} /> {ar ? "تاريخ التسجيل" : "Joined Date"}</span>
                 <strong>
                   {viewingCustomer.createdAt
                     ? formatDisplayDate(String(viewingCustomer.createdAt).slice(0, 10), ar)
@@ -471,7 +472,7 @@ export default function Customers() {
                 </strong>
               </div>
               <div>
-                <span><i className="fa-solid fa-receipt" aria-hidden="true" /> {ar ? "آخر عملية شراء" : "Last Order"}</span>
+                <span><AppIcon name="fa-solid fa-receipt" size={15} /> {ar ? "آخر عملية شراء" : "Last Order"}</span>
                 <strong>
                   {viewingCustomer.stats?.lastOrderDate
                     ? formatDisplayDate(viewingCustomer.stats.lastOrderDate, ar)
@@ -479,19 +480,19 @@ export default function Customers() {
                 </strong>
               </div>
               <div>
-                <span><i className="fa-solid fa-id-badge" aria-hidden="true" /> {ar ? "معرّف العميل" : "Customer ID"}</span>
+                <span><AppIcon name="fa-solid fa-id-badge" size={15} /> {ar ? "معرّف العميل" : "Customer ID"}</span>
                 <strong>#{String(viewingCustomer.id).slice(-6)}</strong>
               </div>
             </div>
 
             <div className="details-section">
               <h4>
-                <i className="fa-solid fa-file-invoice-dollar" aria-hidden="true" />{" "}
+                <AppIcon name="fa-solid fa-file-invoice-dollar" size={15} />{" "}
                 {ar ? "سجل فواتير العميل" : "Customer Invoices History"}
               </h4>
               {loadingDetails ? (
                 <p className="details-muted">
-                  <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />{" "}
+                  <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />{" "}
                   {ar ? "جاري تحميل الفواتير..." : "Loading invoices..."}
                 </p>
               ) : viewingCustomer.recentSales?.length > 0 ? (
@@ -531,7 +532,7 @@ export default function Customers() {
                 </div>
               ) : (
                 <div className="details-empty-box">
-                  <i className="fa-solid fa-file-circle-xmark" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-file-circle-xmark" size={15} />
                   <span>
                     {ar ? "لا توجد فواتير مسجلة لهذا العميل حتى الآن." : "No invoices recorded for this customer yet."}
                   </span>
@@ -546,7 +547,7 @@ export default function Customers() {
                   className="danger-btn"
                   onClick={() => handleDelete(viewingCustomer)}
                 >
-                  <i className="fa-solid fa-trash" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-trash" size={15} />
                   <span>{ar ? "حذف العميل" : "Delete"}</span>
                 </button>
               )}
@@ -555,7 +556,7 @@ export default function Customers() {
                 className="customer-cancel-btn"
                 onClick={() => openEditModal(viewingCustomer)}
               >
-                <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-pen-to-square" size={15} />
                 <span>{ar ? "تعديل البيانات" : "Edit"}</span>
               </button>
               <button type="button" className="primary-btn" onClick={closeDetails}>
@@ -583,7 +584,7 @@ export default function Customers() {
             <div className="customer-modal-header">
               <div className="customer-modal-title-wrap">
                 <div className="customer-modal-icon">
-                  <i className={editingCustomer ? "fa-solid fa-user-pen" : "fa-solid fa-user-plus"} aria-hidden="true" />
+                  <AppIcon name={editingCustomer ? "fa-solid fa-user-pen" : "fa-solid fa-user-plus"} size={15} />
                 </div>
                 <div>
                   <h2>
@@ -605,14 +606,14 @@ export default function Customers() {
                 onClick={closeModal}
                 aria-label={ar ? "إغلاق" : "Close"}
               >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-xmark" size={15} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="customer-modal-form">
               <div className="customer-form-group">
                 <label>
-                  <i className="fa-solid fa-user" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-user" size={15} />
                   <span>{ar ? "الاسم بالكامل" : "Full Name"}</span>
                 </label>
                 <input
@@ -629,7 +630,7 @@ export default function Customers() {
               <div className="customer-form-row">
                 <div className="customer-form-group">
                   <label>
-                    <i className="fa-solid fa-envelope" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-envelope" size={15} />
                     <span>{ar ? "البريد الإلكتروني" : "Email Address"}</span>
                   </label>
                   <input
@@ -645,7 +646,7 @@ export default function Customers() {
 
                 <div className="customer-form-group">
                   <label>
-                    <i className="fa-solid fa-phone" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-phone" size={15} />
                     <span>{ar ? "رقم الهاتف" : "Phone Number"}</span>
                   </label>
                   <input
@@ -663,7 +664,7 @@ export default function Customers() {
               {editingCustomer && (
                 <div className="customer-form-group">
                   <label>
-                    <i className="fa-solid fa-circle-dot" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-circle-dot" size={15} />
                     <span>{ar ? "الحالة" : "Status"}</span>
                   </label>
                   <select name="status" value={formData.status} onChange={handleChange}>
@@ -675,7 +676,7 @@ export default function Customers() {
 
               <div className="customer-form-group">
                 <label>
-                  <i className="fa-solid fa-location-dot" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-location-dot" size={15} />
                   <span>{ar ? "العنوان" : "Address"}</span>
                 </label>
                 <textarea
@@ -698,7 +699,7 @@ export default function Customers() {
                 </button>
 
                 <button type="submit" className="primary-btn" disabled={submitting}>
-                  <i className={submitting ? "fa-solid fa-spinner fa-spin" : "fa-solid fa-floppy-disk"} aria-hidden="true" />
+                  <AppIcon name={submitting ? "fa-solid fa-spinner fa-spin" : "fa-solid fa-floppy-disk"} size={15} />
                   <span>
                     {submitting
                       ? ar ? "جاري الحفظ..." : "Saving..."

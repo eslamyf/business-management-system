@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import PrintPreviewModal from "../components/PrintPreviewModal";
@@ -343,7 +344,7 @@ function Purchases() {
           className="erp-btn-primary"
           onClick={openAddModal}
         >
-          <i className="fa-solid fa-plus" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-plus" size={15} />
           <span>{ar ? "فاتورة شراء جديدة" : "New Purchase"}</span>
         </button>
       </div>
@@ -438,7 +439,7 @@ function Purchases() {
         </div>
 
         <button type="button" className="erp-btn-secondary" onClick={resetFilters}>
-          <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+          <AppIcon name="fa-solid fa-rotate-left" size={15} />
           <span>{ar ? "إعادة ضبط" : "Reset"}</span>
         </button>
       </section>
@@ -448,7 +449,7 @@ function Purchases() {
         <div className="erp-table-toolbar">
           <div className="erp-toolbar-group">
             <button type="button" className="erp-btn-export" onClick={handleExportList}>
-              <i className="fa-solid fa-file-excel" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-file-excel" size={15} />
               <span>{ar ? "تصدير" : "Export"}</span>
             </button>
             <span className="erp-count-chip">
@@ -458,7 +459,7 @@ function Purchases() {
 
           <div className="erp-toolbar-group">
             <button type="button" className="erp-btn-primary" onClick={openAddModal}>
-              <i className="fa-solid fa-plus" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-plus" size={15} />
               <span>{ar ? "إضافة" : "Add"}</span>
             </button>
           </div>
@@ -520,7 +521,7 @@ function Purchases() {
                           className="table-action-btn print"
                           onClick={() => openPreview(purchase)}
                         >
-                          <i className="fa-solid fa-print" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-print" size={15} />
                           <span>{ar ? "طباعة" : "Print"}</span>
                         </button>
 
@@ -529,7 +530,7 @@ function Purchases() {
                           className="table-action-btn"
                           onClick={() => openEditModal(purchase)}
                         >
-                          <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                          <AppIcon name="fa-solid fa-pen-to-square" size={15} />
                           <span>{ar ? "تعديل" : "Edit"}</span>
                         </button>
 
@@ -540,7 +541,7 @@ function Purchases() {
                             onClick={() => handleDelete(purchase)}
                             aria-label={ar ? "حذف" : "Delete"}
                           >
-                            <i className="fa-solid fa-trash" aria-hidden="true" />
+                            <AppIcon name="fa-solid fa-trash" size={15} />
                           </button>
                         )}
                       </div>

@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useAuth } from "../context/authContext";
@@ -111,7 +112,7 @@ export default function PosWorkspace() {
             <label>{ar ? "عهدة الكاشير" : "Cashier custody"}<input type="number" min="0" value={shiftForm.openingCash} onChange={(e) => setShiftForm((p) => ({ ...p, openingCash: e.target.value }))} /></label>
             <label>{ar ? "اسم الوردية" : "Shift name"}<input value={shiftForm.name} onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))} /></label>
             <label>{ar ? "اسم الكاشير" : "Cashier"}<input value={user?.name || ""} disabled /></label>
-            <button type="button" className="primary-btn" style={{ alignSelf: "end" }} onClick={openShift}><i className="fa-solid fa-plus" /> {ar ? "إضافة وردية" : "Add Shift"}</button>
+            <button type="button" className="primary-btn" style={{ alignSelf: "end" }} onClick={openShift}><AppIcon name="fa-solid fa-plus" size={15} /> {ar ? "إضافة وردية" : "Add Shift"}</button>
           </div>
 
           <div className="table-wrapper panel">

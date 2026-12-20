@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
@@ -304,7 +305,7 @@ export default function GeneralLedger() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{isArabic ? "جاري تحميل النواة المحاسبية..." : "Loading General Ledger..."}</span>
       </div>
     );
@@ -359,11 +360,11 @@ export default function GeneralLedger() {
             title={isArabic ? "تقرير المحاسبة العامة" : "General Ledger Report"}
           />
           <button type="button" className="pagination-btn" onClick={handleRunIntegrityCheck}>
-            <i className="fa-solid fa-shield-halved" aria-hidden="true" />{" "}
+            <AppIcon name="fa-solid fa-shield-halved" size={15} />{" "}
             {isArabic ? "فحص السلامة المحاسبية" : "Integrity Check"}
           </button>
           <button type="button" className="primary-btn" onClick={() => setShowNewJournal(true)}>
-            <i className="fa-solid fa-plus" aria-hidden="true" />{" "}
+            <AppIcon name="fa-solid fa-plus" size={15} />{" "}
             {isArabic ? "قيد يومية جديد" : "New Journal Entry"}
           </button>
         </div>
@@ -410,7 +411,7 @@ export default function GeneralLedger() {
             className={activeTab === tab.id ? "primary-btn" : "pagination-btn"}
             onClick={() => setActiveTab(tab.id)}
           >
-            <i className={`fa-solid ${tab.icon}`} aria-hidden="true" />{" "}
+            <AppIcon name={tab.icon} size={14} />{" "}
             {isArabic ? tab.ar : tab.en}
           </button>
         ))}
@@ -527,7 +528,7 @@ export default function GeneralLedger() {
               ))}
             </select>
             <button type="button" className="primary-btn" onClick={() => setShowAddAccount(true)}>
-              <i className="fa-solid fa-plus" aria-hidden="true" />{" "}
+              <AppIcon name="fa-solid fa-plus" size={15} />{" "}
               {isArabic ? "إضافة حساب" : "Add Account"}
             </button>
           </div>
