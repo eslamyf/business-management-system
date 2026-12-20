@@ -546,7 +546,7 @@ export default function Dashboard() {
                   <div className="erp-bar-track">
                     <div
                       className={`erp-bar-fill ${isPeak ? "peak" : ""}`}
-                      style={{ height: `${pct}%` }}
+                      style={{ transform: `scaleY(${Math.max(pct / 100, 0.03)})` }}
                     />
                   </div>
                 </div>
@@ -620,7 +620,7 @@ export default function Dashboard() {
                   <div className="erp-bar-track">
                     <div
                       className={`erp-bar-fill ${isPeak ? "peak" : ""}`}
-                      style={{ height: `${pct}%` }}
+                      style={{ transform: `scaleY(${Math.max(pct / 100, 0.03)})` }}
                     />
                   </div>
                 </div>
