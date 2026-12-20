@@ -1,34 +1,35 @@
 import { memo, useMemo, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import AppIcon from "./AppIcon";
 import Logo from "./Logo";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { canAccessRoute, hasUserPermission } from "../utils/permissions";
 
 const icons = {
-  dashboard: <i className="fa-solid fa-table-cells-large" />,
-  crmErp: <i className="fa-solid fa-handshake" />,
-  customers: <i className="fa-solid fa-users" />,
-  products: <i className="fa-solid fa-boxes-stacked" />,
-  sales: <i className="fa-solid fa-chart-line" />,
-  salesErp: <i className="fa-solid fa-file-invoice" />,
-  purchases: <i className="fa-solid fa-cart-shopping" />,
-  purchasingErp: <i className="fa-solid fa-truck-field" />,
-  returns: <i className="fa-solid fa-rotate-left" />,
-  stock: <i className="fa-solid fa-right-left" />,
-  expenses: <i className="fa-solid fa-wallet" />,
-  accounting: <i className="fa-solid fa-file-invoice-dollar" />,
-  generalLedger: <i className="fa-solid fa-scale-balanced" />,
-  treasury: <i className="fa-solid fa-vault" />,
-  taxEta: <i className="fa-solid fa-stamp" />,
-  reports: <i className="fa-solid fa-chart-pie" />,
-  hr: <i className="fa-solid fa-people-group" />,
-  assetsProjects: <i className="fa-solid fa-building-shield" />,
-  settings: <i className="fa-solid fa-gear" />,
-  profile: <i className="fa-solid fa-user-shield" />,
-  masterData: <i className="fa-solid fa-address-card" />,
-  pos: <i className="fa-solid fa-cash-register" />,
-  store: <i className="fa-solid fa-store" />,
+  dashboard: <AppIcon name="fa-table-cells-large" size={16} />,
+  crmErp: <AppIcon name="fa-handshake" size={16} />,
+  customers: <AppIcon name="fa-users" size={16} />,
+  products: <AppIcon name="fa-boxes-stacked" size={16} />,
+  sales: <AppIcon name="fa-chart-line" size={16} />,
+  salesErp: <AppIcon name="fa-file-invoice" size={16} />,
+  purchases: <AppIcon name="fa-cart-shopping" size={16} />,
+  purchasingErp: <AppIcon name="fa-truck-field" size={16} />,
+  returns: <AppIcon name="fa-rotate-left" size={16} />,
+  stock: <AppIcon name="fa-right-left" size={16} />,
+  expenses: <AppIcon name="fa-wallet" size={16} />,
+  accounting: <AppIcon name="fa-file-invoice-dollar" size={16} />,
+  generalLedger: <AppIcon name="fa-scale-balanced" size={16} />,
+  treasury: <AppIcon name="fa-vault" size={16} />,
+  taxEta: <AppIcon name="fa-stamp" size={16} />,
+  reports: <AppIcon name="fa-chart-pie" size={16} />,
+  hr: <AppIcon name="fa-people-group" size={16} />,
+  assetsProjects: <AppIcon name="fa-building-shield" size={16} />,
+  settings: <AppIcon name="fa-gear" size={16} />,
+  profile: <AppIcon name="fa-user-shield" size={16} />,
+  masterData: <AppIcon name="fa-address-card" size={16} />,
+  pos: <AppIcon name="fa-cash-register" size={16} />,
+  store: <AppIcon name="fa-store" size={16} />,
 };
 
 function Sidebar({ isOpen = false, onClose }) {
@@ -218,12 +219,13 @@ function Sidebar({ isOpen = false, onClose }) {
                     aria-expanded={isExpanded}
                   >
                     <span className="sidebar-accordion-title">
-                      <i className={`fa-solid ${group.icon}`} aria-hidden="true" />
+                      <AppIcon name={group.icon} size={15} />
                       <span>{group.title}</span>
                     </span>
-                    <i
-                      className={`fa-solid fa-chevron-${isExpanded ? "up" : "down"} sidebar-accordion-chevron`}
-                      aria-hidden="true"
+                    <AppIcon
+                      name={isExpanded ? "fa-chevron-up" : "fa-chevron-down"}
+                      size={13}
+                      className="sidebar-accordion-chevron"
                     />
                   </button>
                 )}

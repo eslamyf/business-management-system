@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import AppIcon from "./AppIcon";
 import API from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useData } from "../context/dataContext";
@@ -332,12 +333,12 @@ function Navbar({ onToggleSidebar }) {
           onClick={onToggleSidebar}
           aria-label={isArabic ? "فتح أو إغلاق القائمة" : "Toggle navigation menu"}
         >
-          <i className="fa-solid fa-bars" aria-hidden="true" />
+          <AppIcon name="fa-bars" size={18} />
         </button>
 
         <div className="erp-breadcrumb-block">
           <div className="erp-page-title-row">
-            <i className={currentMeta.icon} aria-hidden="true" />
+            <AppIcon name={currentMeta.icon} size={18} />
             <h2>{isArabic ? currentMeta.ar : currentMeta.en}</h2>
           </div>
 
@@ -358,7 +359,7 @@ function Navbar({ onToggleSidebar }) {
       <div className="nav-actions">
         <div className="nav-search-wrap">
           <div className="nav-search">
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <AppIcon name="fa-magnifying-glass" size={15} />
             <input
               ref={searchInputRef}
               type="text"
@@ -394,7 +395,7 @@ function Navbar({ onToggleSidebar }) {
                 }}
                 aria-label={isArabic ? "مسح البحث" : "Clear search"}
               >
-                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <AppIcon name="fa-xmark" size={14} />
               </button>
             )}
           </div>
@@ -427,7 +428,7 @@ function Navbar({ onToggleSidebar }) {
           className="language-toggle"
           onClick={toggleLanguage}
         >
-          <i className="fa-solid fa-globe" aria-hidden="true" />
+          <AppIcon name="fa-globe" size={15} />
           <span>{isArabic ? "EN" : "AR"}</span>
         </button>
 
@@ -446,7 +447,7 @@ function Navbar({ onToggleSidebar }) {
               : isArabic ? "بياناتي والأمان" : "Profile & Security"
           }
         >
-          <i className={`fa-solid ${canManageCompanySettings ? "fa-gear" : "fa-user-gear"}`} aria-hidden="true" />
+          <AppIcon name={canManageCompanySettings ? "fa-gear" : "fa-user-gear"} size={16} />
         </button>
 
         <div className="nav-dropdown-anchor">
@@ -467,7 +468,7 @@ function Navbar({ onToggleSidebar }) {
                 : "Notifications"
             }
           >
-            <i className="fa-regular fa-bell" aria-hidden="true" />
+            <AppIcon name="fa-bell" size={16} />
             {notifications.length > 0 && (
               <span className="erp-notif-badge">
                 {notifications.length > 99 ? "99+" : notifications.length}
@@ -518,11 +519,7 @@ function Navbar({ onToggleSidebar }) {
               <span>{roleLabel}</span>
             </div>
 
-            <i
-              className="fa-solid fa-chevron-down"
-              aria-hidden="true"
-              style={{ fontSize: "10px", color: "#788785" }}
-            />
+            <AppIcon name="fa-chevron-down" size={12} style={{ color: "#788785" }} />
           </button>
 
           {profileOpen && (
@@ -535,7 +532,7 @@ function Navbar({ onToggleSidebar }) {
                   navigate(profileTargetRoute);
                 }}
               >
-                <i className={`fa-solid ${canManageCompanySettings ? "fa-gear" : "fa-user-shield"}`} aria-hidden="true" />
+                <AppIcon name={canManageCompanySettings ? "fa-gear" : "fa-user-shield"} size={15} />
                 <span>
                   {canManageCompanySettings
                     ? isArabic ? "الإعدادات والملف الشخصي" : "Settings & Profile"
@@ -547,7 +544,7 @@ function Navbar({ onToggleSidebar }) {
                 className="nav-dropdown-item danger"
                 onClick={handleLogout}
               >
-                <i className="fa-solid fa-right-from-bracket" aria-hidden="true" />
+                <AppIcon name="fa-right-from-bracket" size={15} />
                 <span>{isArabic ? "تسجيل الخروج" : "Sign Out"}</span>
               </button>
             </div>
