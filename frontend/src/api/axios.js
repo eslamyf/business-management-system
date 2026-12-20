@@ -20,7 +20,7 @@ const API = axios.create({
 });
 
 // Pure in-memory GET deduplication & short-TTL cache (zero browser storage used)
-const GET_CACHE_TTL_MS = 30_000;
+const GET_CACHE_TTL_MS = 120_000;
 const getResponseCache = new Map();
 const inflightGetRequests = new Map();
 let cacheScope = { userId: "anon", companyId: "default" };

@@ -2,9 +2,53 @@ import { memo, useMemo, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import AppIcon from "./AppIcon";
 import Logo from "./Logo";
+import api from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
 import { canAccessRoute, hasUserPermission } from "../utils/permissions";
+
+const ROUTE_PREFETCH_ENDPOINTS = {
+  "/general-ledger": [
+    "/accounting/accounts",
+    "/accounting/journals",
+    "/accounting/trial-balance",
+    "/accounting/fiscal-years",
+  ],
+  "/treasury": [
+    "/treasury/vouchers",
+    "/treasury/reconciliations",
+  ],
+  "/tax-eta": [
+    "/tax/configs",
+    "/tax/vat-return",
+    "/tax/eta/config",
+    "/tax/eta/submissions",
+  ],
+  "/purchasing-erp": [
+    "/purchasing/suppliers",
+    "/purchasing/documents",
+    "/purchasing/lcs",
+    "/purchasing/form-41",
+  ],
+  "/sales-erp": [
+    "/sales-erp/documents",
+    "/sales-erp/warehouses",
+    "/sales-erp/stock-balances",
+  ],
+  "/crm-erp": [
+    "/erp/dashboard-kpis",
+    "/erp/crm/leads",
+    "/erp/document-templates",
+  ],
+};
+
+function prefetchRouteData(path) {
+  const endpoints = ROUTE_PREFETCH_ENDPOINTS[path];
+  if (!endpoints) return;
+  for (const url of endpoints) {
+    api.get(url).catch(() => {});
+  }
+}
 
 const icons = {
   dashboard: <AppIcon name="fa-table-cells-large" size={16} />,
@@ -232,6 +276,8 @@ function Sidebar({ isOpen = false, onClose }) {
                       <NavLink
                         key={item.path}
                         to={item.path}
+                        onMouseEnter={() => prefetchRouteData(item.path)}
+                        onFocus={() => prefetchRouteData(item.path)}
                         onClick={() => {
                           onClose?.();
                         }}
