@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const env = require("./config/env");
 const { connectDB } = require("./config/db");
 const createRateLimiter = require("./middleware/rateLimiter");
+const createIdempotencyMiddleware = require("./middleware/idempotency");
 const requestLogger = require("./middleware/requestLogger");
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
@@ -132,6 +133,7 @@ function createApp() {
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
   app.use(rejectNoSqlInjection);
   app.use(csrfOriginCheck);
+  app.use(createIdempotencyMiddleware());
 
   app.get("/", (req, res) => {
     res.send("Mizan MERN Backend is running successfully!");

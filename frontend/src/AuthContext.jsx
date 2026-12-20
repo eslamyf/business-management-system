@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import API from "./api/axios";
+import API, { clearApiCache, setApiCacheScope } from "./api/axios";
 import { AuthContext } from "./context/authContext";
 
 // Deduplicate concurrent session checks (prevents double calls under StrictMode/fast remounts)
@@ -31,11 +31,22 @@ export function AuthProvider({ children }) {
     } catch {
       // Clear local memory state even if network request fails
     }
+    clearApiCache();
+    setApiCacheScope({});
     setUser(null);
   }, []);
 
   useEffect(() => {
+    setApiCacheScope({
+      userId: user?.id || user?._id || "",
+      companyId: user?.companyId || "",
+    });
+  }, [user]);
+
+  useEffect(() => {
     const handleUnauthorized = () => {
+      clearApiCache();
+      setApiCacheScope({});
       setUser(null);
     };
 

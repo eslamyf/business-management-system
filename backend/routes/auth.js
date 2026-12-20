@@ -1,7 +1,14 @@
 const express = require("express");
 const authController = require("../controllers/authController");
 const { authenticate } = require("../middleware/auth");
+const { validate } = require("../middleware/validate");
 const createRateLimiter = require("../middleware/rateLimiter");
+const {
+  loginSchema,
+  registerSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} = require("../validators/authSchemas");
 
 const router = express.Router();
 
@@ -30,11 +37,11 @@ const otpLimiter = createRateLimiter({
   message: "تم تجاوز الحد المسموح لطلب رمز الاستعادة، يرجى المحاولة بعد ساعة.",
 });
 
-router.post("/register", authLimiter, authController.register);
-router.post("/login", authLimiter, authController.login);
+router.post("/register", authLimiter, validate(registerSchema), authController.register);
+router.post("/login", authLimiter, validate(loginSchema), authController.login);
 router.post("/logout", authController.logout);
-router.post("/forgot-password", otpLimiter, authController.forgotPassword);
-router.post("/reset-password", authLimiter, authController.resetPassword);
+router.post("/forgot-password", otpLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
+router.post("/reset-password", authLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.get("/session", authController.getSession);
 router.get("/me", authenticate, authController.getMe);
 router.put("/profile", authenticate, authController.updateProfile);
