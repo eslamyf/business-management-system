@@ -37,6 +37,17 @@ export default function PosWorkspace() {
   const [paymentType, setPaymentType] = useState("CASH");
   const [checkingOut, setCheckingOut] = useState(false);
 
+  // POS Return (CREDIT_NOTE) state
+  const [returnForm, setReturnForm] = useState({
+    originalInvoiceId: "",
+    productId: "",
+    quantity: "1",
+    unitPrice: "",
+    paymentType: "CASH",
+    reason: "",
+  });
+  const [returning, setReturning] = useState(false);
+
   const [shiftForm, setShiftForm] = useState({
     name: ar ? "وردية الصباح" : "Morning Shift",
     shiftDate: new Date().toISOString().slice(0, 10),
@@ -173,6 +184,70 @@ export default function PosWorkspace() {
     }
   }
 
+  const returnDocuments = useMemo(
+    () => documents.filter((d) => d.documentType === "CREDIT_NOTE"),
+    [documents]
+  );
+
+  const saleInvoices = useMemo(
+    () => documents.filter((d) => d.documentType === "POS_RECEIPT" || d.documentType === "TAX_INVOICE"),
+    [documents]
+  );
+
+  async function handleCreateReturn(e) {
+    e.preventDefault();
+    const qty = Number(returnForm.quantity);
+    if (!returnForm.productId) {
+      toast.error(ar ? "يرجى اختيار الصنف المراد إرجاعه." : "Please select the item to return.");
+      return;
+    }
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error(ar ? "يرجى إدخال كمية صحيحة أكبر من صفر." : "Please enter a valid positive quantity.");
+      return;
+    }
+    const prod = products.find((p) => String(p.id || p._id) === String(returnForm.productId));
+    const unitPrice = returnForm.unitPrice !== "" ? Number(returnForm.unitPrice) : Number(prod?.price || 0);
+    const origInv = saleInvoices.find((d) => String(d.id || d._id) === String(returnForm.originalInvoiceId));
+
+    setReturning(true);
+    try {
+      await api.post("/erp-sales/documents", {
+        documentType: "CREDIT_NOTE",
+        source: "POS",
+        paymentType: returnForm.paymentType,
+        originalInvoiceId: returnForm.originalInvoiceId || null,
+        customerName: origInv?.customerName || (ar ? "عميل نقدي" : "Walk-in Customer"),
+        shiftId: activeShift?.id || activeShift?._id || null,
+        notes: returnForm.reason.trim() || (ar ? "مرتجع نقطة بيع (POS)" : "POS Return"),
+        lines: [
+          {
+            productId: returnForm.productId,
+            description: prod?.name || (ar ? "صنف مرتجع" : "Returned item"),
+            quantity: qty,
+            unitPrice,
+            vatRate: prod?.taxable === false ? 0 : Number(prod?.vatRate ?? 14),
+          },
+        ],
+      });
+      toast.success(
+        ar ? "تم تسجيل المرتجع وإرجاع الكمية للمخزون بنجاح" : "Return recorded and stock restored"
+      );
+      setReturnForm({
+        originalInvoiceId: "",
+        productId: "",
+        quantity: "1",
+        unitPrice: "",
+        paymentType: "CASH",
+        reason: "",
+      });
+      await reload();
+    } catch (err) {
+      toast.error(getLocalizedError(err, ar, "تعذر تسجيل المرتجع.", "Failed to record return."));
+    } finally {
+      setReturning(false);
+    }
+  }
+
   const openShift = async (e) => {
     e?.preventDefault();
     if (!isCashier) {
@@ -289,6 +364,14 @@ export default function PosWorkspace() {
             onClick={() => setTab("pos")}
           >
             {ar ? "نقطة البيع والورديات" : "POS & Shifts"}
+          </button>
+          <button
+            type="button"
+            className={tab === "returns" ? "primary-btn" : "pagination-btn"}
+            onClick={() => setTab("returns")}
+          >
+            <AppIcon name="fa-solid fa-rotate-left" size={14} />{" "}
+            {ar ? `المرتجع (${returnDocuments.length})` : `Returns (${returnDocuments.length})`}
           </button>
           <button
             type="button"
@@ -802,6 +885,172 @@ export default function PosWorkspace() {
             </table>
           </div>
         </>
+      ) : tab === "returns" ? (
+        <div style={{ display: "grid", gap: 16 }}>
+          <form
+            onSubmit={handleCreateReturn}
+            className="panel"
+            style={{ padding: 18, borderRadius: 14, border: "1px solid #fecaca" }}
+          >
+            <h3 style={{ margin: "0 0 12px", fontSize: 15, color: "#991b1b" }}>
+              <AppIcon name="fa-solid fa-rotate-left" size={15} />{" "}
+              {ar ? "تسجيل مرتجع مبيعات (POS)" : "Record POS Return (Credit Note)"}
+            </h3>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "الفاتورة / الإيصال الأصلي (اختياري)" : "Original Receipt (optional)"}</label>
+                <select
+                  className="form-input"
+                  value={returnForm.originalInvoiceId}
+                  onChange={(e) => {
+                    const invId = e.target.value;
+                    const inv = saleInvoices.find((d) => String(d.id || d._id) === String(invId));
+                    const firstLine = inv?.lines?.[0];
+                    setReturnForm((p) => ({
+                      ...p,
+                      originalInvoiceId: invId,
+                      productId: firstLine?.productId ? String(firstLine.productId) : p.productId,
+                      unitPrice: firstLine?.unitPrice !== undefined ? String(firstLine.unitPrice) : p.unitPrice,
+                    }));
+                  }}
+                >
+                  <option value="">{ar ? "بدون تحديد فاتورة" : "No linked receipt"}</option>
+                  {saleInvoices.map((inv, idx) => (
+                    <option key={inv.id || inv._id || `inv-${idx}`} value={inv.id || inv._id || ""}>
+                      {inv.invoiceNumber} — {inv.customerName} ({Number(inv.grandTotal || 0).toFixed(2)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "الصنف المرتجع *" : "Returned Item *"}</label>
+                <select
+                  className="form-input"
+                  required
+                  value={returnForm.productId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    const prod = products.find((p) => String(p.id || p._id) === String(pid));
+                    setReturnForm((p) => ({
+                      ...p,
+                      productId: pid,
+                      unitPrice: prod ? String(prod.price || 0) : p.unitPrice,
+                    }));
+                  }}
+                >
+                  <option value="">{ar ? "اختر الصنف..." : "Select item..."}</option>
+                  {(Array.isArray(products) ? products : []).map((prod, idx) => (
+                    <option key={prod.id || prod._id || `ret-p-${idx}`} value={prod.id || prod._id || ""}>
+                      {prod.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "الكمية *" : "Quantity *"}</label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  className="form-input"
+                  value={returnForm.quantity}
+                  onChange={(e) => setReturnForm((p) => ({ ...p, quantity: e.target.value }))}
+                />
+              </div>
+
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "سعر الوحدة" : "Unit Price"}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="form-input"
+                  value={returnForm.unitPrice}
+                  onChange={(e) => setReturnForm((p) => ({ ...p, unitPrice: e.target.value }))}
+                />
+              </div>
+
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "طريقة رد المبلغ" : "Refund Method"}</label>
+                <select
+                  className="form-input"
+                  value={returnForm.paymentType}
+                  onChange={(e) => setReturnForm((p) => ({ ...p, paymentType: e.target.value }))}
+                >
+                  <option value="CASH">{ar ? "نقدي" : "Cash"}</option>
+                  <option value="VISA">{ar ? "فيزا / بطاقة" : "Visa / Card"}</option>
+                  <option value="INSTAPAY">InstaPay</option>
+                  <option value="BANK_TRANSFER">{ar ? "تحويل بنكي" : "Bank Transfer"}</option>
+                </select>
+              </div>
+
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "سبب المرتجع" : "Reason"}</label>
+                <input
+                  className="form-input"
+                  placeholder={ar ? "مثال: عيب صناعة أو استبدال" : "e.g. Defective / exchange"}
+                  value={returnForm.reason}
+                  onChange={(e) => setReturnForm((p) => ({ ...p, reason: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+              <button
+                type="submit"
+                className="primary-btn"
+                disabled={returning}
+                style={{ background: "#dc2626", borderColor: "#dc2626" }}
+              >
+                <AppIcon name="fa-solid fa-check" size={15} />
+                <span>{returning ? (ar ? "جاري التسجيل..." : "Saving...") : ar ? "اعتماد المرتجع" : "Post Return"}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="table-wrapper panel">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{ar ? "رقم المرتجع" : "Return #"}</th>
+                  <th>{ar ? "التاريخ" : "Date"}</th>
+                  <th>{ar ? "العميل" : "Customer"}</th>
+                  <th>{ar ? "السبب / ملاحظات" : "Notes"}</th>
+                  <th>{ar ? "الإجمالي" : "Total"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {returnDocuments.length > 0 ? (
+                  returnDocuments.map((doc, idx) => (
+                    <tr key={doc.id || doc._id || `ret-${idx}`}>
+                      <td><strong>{doc.invoiceNumber}</strong></td>
+                      <td>{String(doc.invoiceDate || "").slice(0, 10)}</td>
+                      <td>{doc.customerName || "—"}</td>
+                      <td>{doc.notes || "—"}</td>
+                      <td><strong>{formatLocalizedMoney(doc.grandTotal, ar, { minDecimals: 2 })}</strong></td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: "center", padding: 28, color: "#64748b" }}>
+                      {ar ? "لا توجد مرتجعات مسجلة في الـ POS بعد." : "No POS returns recorded yet."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
         <div className="table-wrapper panel">
           <table className="data-table">
