@@ -6,6 +6,30 @@ import { useAuth } from "./context/authContext";
 // eslint-disable-next-line react-refresh/only-export-components
 export { useData };
 
+// Deduplicate concurrent bootstrap requests across remounts
+let inFlightBootstrapPromise = null;
+
+function fetchBootstrapShared() {
+  if (!inFlightBootstrapPromise) {
+    inFlightBootstrapPromise = API.get("/bootstrap")
+      .then(({ data: payload }) => ({
+        customers: Array.isArray(payload.customers) ? payload.customers : [],
+        products: Array.isArray(payload.products) ? payload.products : [],
+        sales: Array.isArray(payload.sales) ? payload.sales : [],
+        purchases: Array.isArray(payload.purchases) ? payload.purchases : [],
+        expenses: Array.isArray(payload.expenses) ? payload.expenses : [],
+        stockMovements: Array.isArray(payload.stockMovements) ? payload.stockMovements : [],
+        returns: Array.isArray(payload.returns) ? payload.returns : [],
+        transactions: Array.isArray(payload.transactions) ? payload.transactions : [],
+        settings: payload.settings || null,
+      }))
+      .finally(() => {
+        inFlightBootstrapPromise = null;
+      });
+  }
+  return inFlightBootstrapPromise;
+}
+
 const EMPTY_DATA = {
   customers: [],
   products: [],
@@ -24,20 +48,7 @@ export function DataProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchBootstrap = useCallback(async () => {
-    const { data: payload } = await API.get("/bootstrap");
-    return {
-      customers: Array.isArray(payload.customers) ? payload.customers : [],
-      products: Array.isArray(payload.products) ? payload.products : [],
-      sales: Array.isArray(payload.sales) ? payload.sales : [],
-      purchases: Array.isArray(payload.purchases) ? payload.purchases : [],
-      expenses: Array.isArray(payload.expenses) ? payload.expenses : [],
-      stockMovements: Array.isArray(payload.stockMovements) ? payload.stockMovements : [],
-      returns: Array.isArray(payload.returns) ? payload.returns : [],
-      transactions: Array.isArray(payload.transactions) ? payload.transactions : [],
-      settings: payload.settings || null,
-    };
-  }, []);
+  const fetchBootstrap = useCallback(async () => fetchBootstrapShared(), []);
 
   const refreshData = useCallback(async () => {
     if (!isAuthenticated) {

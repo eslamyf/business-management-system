@@ -62,9 +62,14 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
     assert.equal(res.data.database, "connected");
   });
 
-  it("rejects unauthenticated access to protected endpoints with 401", async () => {
+  it("rejects unauthenticated access to protected endpoints with 401 and returns 200 on /session", async () => {
     const res = await api("/api/customers");
     assert.equal(res.status, 401);
+
+    const sessionRes = await api("/api/auth/session");
+    assert.equal(sessionRes.status, 200);
+    assert.equal(sessionRes.data.authenticated, false);
+    assert.equal(sessionRes.data.user, null);
   });
 
   it("registers public signups as isolated customer accounts and enforces RBAC", async () => {

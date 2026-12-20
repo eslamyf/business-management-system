@@ -57,7 +57,7 @@ body:lang(ar),
 .inventory-info span,
 .inventory-note,
 .dashboard-footer {
-  color: var(--text-secondary);
+  color: #475569;
 }
 
 .tx-subtext {

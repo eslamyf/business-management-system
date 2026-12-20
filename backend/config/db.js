@@ -21,6 +21,8 @@ async function connectDB(uri = env.MONGODB_URI) {
         socketTimeoutMS: 45_000,
         family: 4,
         maxPoolSize: 10,
+        minPoolSize: isServerless ? 0 : 1,
+        maxIdleTimeMS: 30_000,
       })
       .then((conn) => {
         if (env.NODE_ENV !== "test") {

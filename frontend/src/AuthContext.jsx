@@ -2,6 +2,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import API from "./api/axios";
 import { AuthContext } from "./context/authContext";
 
+// Deduplicate concurrent session checks (prevents double calls under StrictMode/fast remounts)
+let inFlightSessionPromise = null;
+
+function fetchCurrentSession() {
+  if (!inFlightSessionPromise) {
+    inFlightSessionPromise = API.get("/auth/session")
+      .then(({ data }) => data?.user || null)
+      .catch(() => null)
+      .finally(() => {
+        inFlightSessionPromise = null;
+      });
+  }
+  return inFlightSessionPromise;
+}
+
 /**
  * AuthProvider using server-managed HttpOnly Secure Cookie sessions.
  * Zero tokens or user credentials are stored in localStorage or sessionStorage.
@@ -31,12 +46,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
 
-    API.get("/auth/me")
-      .then(({ data }) => {
-        if (active) setUser(data.user || null);
-      })
-      .catch(() => {
-        if (active) setUser(null);
+    fetchCurrentSession()
+      .then((resolvedUser) => {
+        if (active) setUser(resolvedUser);
       })
       .finally(() => {
         if (active) setAuthLoading(false);

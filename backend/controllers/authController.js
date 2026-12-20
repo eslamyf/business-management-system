@@ -3,7 +3,13 @@ const User = require("../models/User");
 const Customer = require("../models/Customer");
 const PasswordReset = require("../models/PasswordReset");
 const AppError = require("../errors/AppError");
-const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
+const {
+  signToken,
+  setAuthCookie,
+  clearAuthCookie,
+  resolveOptionalUser,
+  invalidateUserCache,
+} = require("../middleware/auth");
 const { serializeUserWithPermissions } = require("../middleware/rbac");
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -141,6 +147,26 @@ async function login(req, res, next) {
   }
 }
 
+async function getSession(req, res, next) {
+  try {
+    const user = await resolveOptionalUser(req);
+    if (!user) {
+      res.set("Cache-Control", "private, no-store");
+      return res.json({ authenticated: false, user: null });
+    }
+    if (user.role === "customer" && !user.customerId) {
+      await ensureLinkedCustomerForUser(user);
+    }
+    res.set("Cache-Control", "private, no-store");
+    return res.json({
+      authenticated: true,
+      user: await serializeUserWithPermissions(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function getMe(req, res, next) {
   try {
     if (req.user?.role === "customer" && !req.user.customerId) {
@@ -153,6 +179,8 @@ async function getMe(req, res, next) {
 }
 
 async function logout(req, res) {
+  const user = await resolveOptionalUser(req).catch(() => null);
+  if (user?._id) invalidateUserCache(user._id);
   clearAuthCookie(res);
   return res.json({ message: "Logged out successfully" });
 }
@@ -187,6 +215,7 @@ async function updateProfile(req, res, next) {
     }
 
     await user.save();
+    invalidateUserCache(user._id);
 
     if (user.role === "customer") {
       const customer = await ensureLinkedCustomerForUser(user, {
@@ -275,6 +304,7 @@ async function resetPassword(req, res, next) {
     if (!user) throw new AppError("Account not found", 404, "USER_NOT_FOUND");
     user.password = password;
     await user.save();
+    invalidateUserCache(user._id);
     await PasswordReset.deleteMany({ email });
     return res.json({ message: "Password reset successfully" });
   } catch (error) {
@@ -287,6 +317,7 @@ module.exports = {
   register,
   login,
   logout,
+  getSession,
   getMe,
   updateProfile,
   forgotPassword,

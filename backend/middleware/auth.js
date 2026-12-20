@@ -5,6 +5,44 @@ const AppError = require("../errors/AppError");
 
 const AUTH_COOKIE_NAME = "nexora_session";
 
+// Short-TTL in-memory cache for authenticated user documents to cut redundant Atlas round-trips
+const USER_CACHE_TTL_MS = env.NODE_ENV === "test" ? 0 : 15_000;
+const userCache = new Map();
+
+function invalidateUserCache(userId) {
+  if (!userId) return;
+  userCache.delete(String(userId));
+}
+
+function getCachedUser(userId) {
+  if (USER_CACHE_TTL_MS <= 0) return null;
+  const entry = userCache.get(String(userId));
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    userCache.delete(String(userId));
+    return null;
+  }
+  return entry.user;
+}
+
+function setCachedUser(user) {
+  if (USER_CACHE_TTL_MS <= 0 || !user?._id) return;
+  if (userCache.size > 500) {
+    userCache.clear();
+  }
+  userCache.set(String(user._id), {
+    user,
+    expiresAt: Date.now() + USER_CACHE_TTL_MS,
+  });
+}
+
+function extractToken(req) {
+  const authHeader = req.headers.authorization || "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const cookieToken = parseCookie(req.headers.cookie, AUTH_COOKIE_NAME);
+  return bearerToken || cookieToken;
+}
+
 function parseCookie(cookieHeader, name) {
   if (!cookieHeader || typeof cookieHeader !== "string") return "";
   const parts = cookieHeader.split(";");
@@ -52,10 +90,7 @@ function signToken(user) {
 
 async function authenticate(req, res, next) {
   try {
-    const authHeader = req.headers.authorization || "";
-    const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-    const cookieToken = parseCookie(req.headers.cookie, AUTH_COOKIE_NAME);
-    const token = bearerToken || cookieToken;
+    const token = extractToken(req);
 
     if (!token) {
       throw new AppError("Authentication required", 401, "UNAUTHORIZED");
@@ -71,8 +106,16 @@ async function authenticate(req, res, next) {
       throw new AppError("Invalid authentication token", 401, "INVALID_TOKEN");
     }
 
-    const user = await User.findById(decoded.sub);
+    let user = getCachedUser(decoded.sub);
+    if (!user) {
+      user = await User.findById(decoded.sub);
+      if (user && user.isActive) {
+        setCachedUser(user);
+      }
+    }
+
     if (!user || !user.isActive) {
+      invalidateUserCache(decoded.sub);
       throw new AppError("Account not found or disabled", 401, "UNAUTHORIZED");
     }
 
@@ -81,6 +124,32 @@ async function authenticate(req, res, next) {
   } catch (error) {
     return next(error);
   }
+}
+
+async function resolveOptionalUser(req) {
+  const token = extractToken(req);
+  if (!token || !env.JWT_SECRET) return null;
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, env.JWT_SECRET);
+  } catch {
+    return null;
+  }
+
+  let user = getCachedUser(decoded.sub);
+  if (!user) {
+    user = await User.findById(decoded.sub);
+    if (user && user.isActive) {
+      setCachedUser(user);
+    }
+  }
+
+  if (!user || !user.isActive) {
+    invalidateUserCache(decoded.sub);
+    return null;
+  }
+  return user;
 }
 
 function authorize(...allowedRoles) {
@@ -109,5 +178,7 @@ module.exports = {
   clearAuthCookie,
   signToken,
   authenticate,
+  resolveOptionalUser,
+  invalidateUserCache,
   authorize,
 };

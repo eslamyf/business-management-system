@@ -490,11 +490,11 @@ export default function Dashboard() {
         <div className="erp-chart-card">
           <div className="erp-chart-header">
             <div className="erp-chart-title">
-              <h3>
+              <h2>
                 {canViewPurchases
                   ? ar ? "نمو المبيعات والمشتريات" : "Revenue Growth"
                   : ar ? "حركة المبيعات الأسبوعية" : "Weekly Sales"}
-              </h3>
+              </h2>
               <p>
                 {ar
                   ? "ملخص شغل آخر 7 أيام"
@@ -564,11 +564,11 @@ export default function Dashboard() {
         <div className="erp-chart-card">
           <div className="erp-chart-header">
             <div className="erp-chart-title">
-              <h3>
+              <h2>
                 {canViewPurchases
                   ? ar ? "تقرير البيع والشراء الشهري" : "Sales & Purchases Report"
                   : ar ? "تقرير المبيعات الشهري" : "Monthly Sales Report"}
-              </h3>
+              </h2>
               <p>
                 {ar
                   ? `ملخص حركة الشهور (${currentYear})`
@@ -692,7 +692,7 @@ export default function Dashboard() {
         <section className="panel">
             <div className="panel-heading">
               <div>
-                <h3>{ar ? "أحدث الحركات المسموحة" : "Recent Operations"}</h3>
+                <h2>{ar ? "أحدث الحركات المسموحة" : "Recent Operations"}</h2>
                 <p>
                   {ar
                     ? "آخر العمليات ضمن نطاق صلاحياتك"
@@ -760,7 +760,7 @@ export default function Dashboard() {
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <h3>{ar ? "حالة المخزن والأقسام" : "Warehouse & Categories"}</h3>
+              <h2>{ar ? "حالة المخزن والأقسام" : "Warehouse & Categories"}</h2>
               <p>{ar ? "توزيع الكميات حسب القسم" : "Inventory breakdown by category"}</p>
             </div>
 

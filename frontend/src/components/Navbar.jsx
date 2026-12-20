@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import API from "../api/axios";
 import { useAuth } from "../context/authContext";
+import { useData } from "../context/dataContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getDefaultRouteForUser, hasUserPermission, ROLE_LABELS } from "../utils/permissions";
@@ -166,6 +167,7 @@ const ROUTE_META = {
 function Navbar({ onToggleSidebar }) {
   const { language, toggleLanguage } = useLanguage();
   const { user, logout } = useAuth();
+  const { products = [], sales = [], purchases = [], settings } = useData();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -175,7 +177,6 @@ function Navbar({ onToggleSidebar }) {
   const [searchResults, setSearchResults] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -183,6 +184,78 @@ function Navbar({ onToggleSidebar }) {
   const searchInputRef = useRef(null);
 
   const currentMeta = ROUTE_META[location.pathname] || ROUTE_META["/dashboard"];
+  const isCustomer = user?.role === "customer";
+
+  // Derive live notifications directly from DataContext (zero extra API calls / waterfall)
+  const notifications = useMemo(() => {
+    if (isCustomer) {
+      return sales
+        .filter((s) => s.status === "Pending")
+        .slice(0, 8)
+        .map((s) => ({
+          id: `my-sale-${s.id}`,
+          type: "pending_sale",
+          route: "/customer-portal?tab=invoices",
+          titleAr: `فاتورة مستحقة: ${s.productName}`,
+          titleEn: `Pending invoice: ${s.productName}`,
+          metaAr: `${Number(s.amount || 0).toLocaleString()} ج.م · ${s.date || ""}`,
+          metaEn: `${Number(s.amount || 0).toLocaleString()} EGP · ${s.date || ""}`,
+        }));
+    }
+
+    const threshold = Number(settings?.lowStockThreshold ?? 5);
+    const items = [];
+
+    if (hasUserPermission(user, "inventory.view")) {
+      const lowStock = products
+        .filter((p) => p.itemType !== "service" && Number(p.stock || 0) <= threshold)
+        .sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0))
+        .slice(0, 10);
+      for (const p of lowStock) {
+        items.push({
+          id: `low-${p.id}`,
+          type: "low_stock",
+          route: "/products",
+          titleAr: `مخزون منخفض: ${p.name}`,
+          titleEn: `Low stock: ${p.name}`,
+          metaAr: `المتبقي ${p.stock} وحدة فقط`,
+          metaEn: `Only ${p.stock} units left`,
+        });
+      }
+    }
+
+    if (hasUserPermission(user, "sales.view")) {
+      const pendingSales = sales.filter((s) => s.status === "Pending").slice(0, 5);
+      for (const s of pendingSales) {
+        items.push({
+          id: `sale-${s.id}`,
+          type: "pending_sale",
+          route: "/sales",
+          titleAr: `فاتورة بيع معلّقة — ${s.customer}`,
+          titleEn: `Pending sale invoice — ${s.customer}`,
+          metaAr: `${Number(s.amount || 0).toLocaleString()} ج.م`,
+          metaEn: `${Number(s.amount || 0).toLocaleString()} EGP`,
+        });
+      }
+    }
+
+    if (hasUserPermission(user, "purchases.view")) {
+      const pendingPurchases = purchases.filter((p) => p.status === "Pending").slice(0, 5);
+      for (const p of pendingPurchases) {
+        items.push({
+          id: `purchase-${p.id}`,
+          type: "pending_purchase",
+          route: "/purchases",
+          titleAr: `فاتورة شراء معلّقة — ${p.supplier}`,
+          titleEn: `Pending purchase — ${p.supplier}`,
+          metaAr: `${Number(p.amount || 0).toLocaleString()} ج.م`,
+          metaEn: `${Number(p.amount || 0).toLocaleString()} EGP`,
+        });
+      }
+    }
+
+    return items;
+  }, [isCustomer, products, sales, purchases, settings?.lowStockThreshold, user]);
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -206,24 +279,6 @@ function Navbar({ onToggleSidebar }) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    async function loadNotifications() {
-      try {
-        const { data } = await API.get("/notifications");
-        if (active) {
-          setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
-        }
-      } catch {
-        // Ignore silent background notification errors
-      }
-    }
-    loadNotifications();
-    return () => {
-      active = false;
-    };
-  }, [location.pathname]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -264,7 +319,6 @@ function Navbar({ onToggleSidebar }) {
 
   const roleLabel = ROLE_LABELS[user?.role]?.[isArabic ? "ar" : "en"] || user?.role || "";
   const initials = (user?.name || "U").trim().charAt(0).toUpperCase();
-  const isCustomer = user?.role === "customer";
   const canManageCompanySettings = hasUserPermission(user, "settings.company.manage");
   const homeRoute = getDefaultRouteForUser(user);
   const profileTargetRoute = isCustomer ? "/customer-portal?tab=profile" : "/settings";

@@ -492,6 +492,7 @@ body {
   margin-bottom: 20px;
 }
 
+.panel-heading h2,
 .panel-heading h3 {
   font-size: 16px;
   font-weight: 700;
@@ -754,7 +755,7 @@ body {
 }
 
 .dashboard-footer {
-  color: #64748b;
+  color: #475569;
   font-size: 12px;
   text-align: center;
   padding: 24px 0 6px;

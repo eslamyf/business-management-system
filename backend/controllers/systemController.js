@@ -13,10 +13,21 @@ const { resolveCurrentCustomer } = require("./customerPortalController");
 const PUBLIC_PRODUCT_FIELDS =
   "name itemType category price stock sku unitCode unitNameAr taxable vatRate createdAt";
 
-async function getOrCreateSettings() {
+const SETTINGS_CACHE_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 60_000;
+let cachedSettings = null;
+let cachedSettingsExpiresAt = 0;
+
+async function getOrCreateSettings({ forceRefresh = false } = {}) {
+  if (!forceRefresh && SETTINGS_CACHE_TTL_MS > 0 && cachedSettings && Date.now() < cachedSettingsExpiresAt) {
+    return cachedSettings;
+  }
   let settings = await Setting.findOne({ key: "default" });
   if (!settings) {
     settings = await Setting.create({ key: "default" });
+  }
+  if (SETTINGS_CACHE_TTL_MS > 0) {
+    cachedSettings = settings;
+    cachedSettingsExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
   }
   return settings;
 }
@@ -167,6 +178,8 @@ async function updateSettings(req, res, next) {
 
     settings.updatedBy = req.user?._id;
     await settings.save();
+    cachedSettings = settings;
+    cachedSettingsExpiresAt = Date.now() + SETTINGS_CACHE_TTL_MS;
 
     return res.json({
       message: "Settings updated successfully",
@@ -200,7 +213,8 @@ async function getNotifications(req, res, next) {
         metaEn: `${Number(s.amount).toLocaleString()} EGP · ${s.date}`,
       }));
 
-      return res.json({ count: items.length, notifications: items });
+      res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
+    return res.json({ count: items.length, notifications: items });
     }
 
     const permSet = await resolveUserPermissions(req.user);
@@ -208,13 +222,19 @@ async function getNotifications(req, res, next) {
     const canViewSales = hasPermission(permSet, "sales.view");
     const canViewPurchases = hasPermission(permSet, "purchases.view");
 
-    const settings = await getOrCreateSettings();
+    const settings = await getOrCreateSettings({ forceRefresh: true });
     const threshold = settings.lowStockThreshold ?? 5;
 
     const [lowStockProducts, pendingSales, pendingPurchases] = await Promise.all([
-      canViewInventory ? Product.find({ stock: { $lte: threshold } }).sort({ stock: 1 }).limit(10) : Promise.resolve([]),
-      canViewSales ? Sale.find({ status: "Pending" }).sort({ createdAt: -1 }).limit(5) : Promise.resolve([]),
-      canViewPurchases ? Purchase.find({ status: "Pending" }).sort({ createdAt: -1 }).limit(5) : Promise.resolve([]),
+      canViewInventory
+        ? Product.find({ stock: { $lte: threshold } }).select("name stock").sort({ stock: 1 }).limit(10).lean()
+        : Promise.resolve([]),
+      canViewSales
+        ? Sale.find({ status: "Pending" }).select("customer amount").sort({ createdAt: -1 }).limit(5).lean()
+        : Promise.resolve([]),
+      canViewPurchases
+        ? Purchase.find({ status: "Pending" }).select("supplier amount").sort({ createdAt: -1 }).limit(5).lean()
+        : Promise.resolve([]),
     ]);
 
     const items = [
@@ -247,6 +267,7 @@ async function getNotifications(req, res, next) {
       })),
     ];
 
+    res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
     return res.json({ count: items.length, notifications: items });
   } catch (error) {
     return next(error);

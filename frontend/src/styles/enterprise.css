@@ -612,13 +612,14 @@ table th,
   cursor: pointer;
   width: 100%;
   box-shadow: var(--erp-shadow-xs);
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.16s ease;
 }
 
 .erp-kpi-tile:hover {
   border-color: var(--erp-primary-border);
   background: #fafcff;
   box-shadow: var(--erp-shadow-sm);
+  transform: translateY(-1px);
 }
 
 .erp-kpi-tile.featured {
@@ -714,6 +715,7 @@ table th,
   flex-wrap: wrap;
 }
 
+.erp-chart-title h2,
 .erp-chart-title h3 {
   margin: 0 0 2px;
   font-size: 15px;
