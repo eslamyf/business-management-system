@@ -132,6 +132,34 @@ export default function Login() {
             </p>
           </div>
 
+          <div
+            style={{
+              margin: "20px 0",
+              borderRadius: "14px",
+              overflow: "hidden",
+              border: "1px solid rgba(56, 189, 248, 0.18)",
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.28)",
+              background: "#0d1b36",
+            }}
+          >
+            <img
+              src="/login-hero.jpg"
+              alt={ar ? "رسم توضيحي لنظام ميزان لإدارة الحسابات والمخازن" : "Mizan ERP accounting and inventory illustration"}
+              width="1280"
+              height="720"
+              loading="eager"
+              decoding="async"
+              style={{
+                display: "block",
+                width: "100%",
+                height: "auto",
+                maxHeight: "220px",
+                objectFit: "cover",
+                objectPosition: "75% center",
+              }}
+            />
+          </div>
+
           <ul className="erp-auth-features">
             <li>
               <AppIcon name="fa-solid fa-circle-check" size={15} />
