@@ -457,7 +457,15 @@ function Navbar({ onToggleSidebar }) {
               setNotifOpen((prev) => !prev);
               setProfileOpen(false);
             }}
-            aria-label={isArabic ? "الإشعارات" : "Notifications"}
+            aria-label={
+              notifications.length > 0
+                ? isArabic
+                  ? `${notifications.length} إشعارات`
+                  : `${notifications.length} notifications`
+                : isArabic
+                ? "الإشعارات"
+                : "Notifications"
+            }
           >
             <i className="fa-regular fa-bell" aria-hidden="true" />
             {notifications.length > 0 && (
