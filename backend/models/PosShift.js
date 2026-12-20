@@ -7,6 +7,8 @@ const posShiftSchema = new mongoose.Schema(
     branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", required: true },
     name: { type: String, required: true, trim: true },
     shiftDate: { type: String, required: true },
+    startTime: { type: String, trim: true, default: "" },
+    endTime: { type: String, trim: true, default: "" },
     cashierId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     cashierName: { type: String, required: true, trim: true },
     representativeId: { type: mongoose.Schema.Types.ObjectId, ref: "Representative", required: true },

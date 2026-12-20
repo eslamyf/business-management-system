@@ -136,11 +136,19 @@ async function listPosShifts(req, res, next) {
     try {
       const companyId = await resolveCompanyId(req);
       const branchId = await resolveBranchId(req, companyId);
-      if (req.user.role !== "cashier" && req.user.role !== "staff") {
-        throw new AppError("Only a cashier user can open a POS shift", 403, "CASHIER_REQUIRED");
+      if (req.user.role !== "cashier") {
+        throw new AppError(
+          "يوزر الكاشير فقط هو المخول بفتح الورديات (POS Shifts).",
+          403,
+          "CASHIER_REQUIRED"
+        );
       }
       if (!req.user.representativeId) {
-        throw new AppError("Cashier must be linked to a representative", 400, "REPRESENTATIVE_REQUIRED");
+        throw new AppError(
+          "يجب ربط حساب الكاشير بمندوب أولاً من شاشة المستخدمين والصلاحيات قبل فتح وردية.",
+          400,
+          "REPRESENTATIVE_REQUIRED"
+        );
       }
 
       const openShift = await PosShift.findOne({
@@ -149,13 +157,15 @@ async function listPosShifts(req, res, next) {
         cashierId: req.user._id,
         status: "OPEN",
       });
-      if (openShift) throw new AppError("This cashier already has an open shift", 409, "SHIFT_ALREADY_OPEN");
+      if (openShift) throw new AppError("لديك وردية مفتوحة بالفعل، أغلقها أولاً قبل فتح وردية جديدة.", 409, "SHIFT_ALREADY_OPEN");
 
       const shift = await PosShift.create({
         companyId,
         branchId,
         name: req.body.name,
         shiftDate: req.body.shiftDate || new Date().toISOString().slice(0, 10),
+        startTime: typeof req.body.startTime === "string" ? req.body.startTime.trim() : "",
+        endTime: typeof req.body.endTime === "string" ? req.body.endTime.trim() : "",
         cashierId: req.user._id,
         cashierName: req.user.name,
         representativeId: req.user.representativeId,
