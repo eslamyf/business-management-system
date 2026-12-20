@@ -26,6 +26,7 @@ export default function PosWorkspace() {
 
   const [closingShift, setClosingShift] = useState(null);
   const [closingCash, setClosingCash] = useState("0");
+  const [showOpenModal, setShowOpenModal] = useState(false);
 
   const [shiftForm, setShiftForm] = useState({
     name: ar ? "وردية الصباح" : "Morning Shift",
@@ -96,6 +97,7 @@ export default function PosWorkspace() {
       });
       toast.success(ar ? "تم فتح الوردية بنجاح" : "Shift opened successfully");
       setShiftForm((p) => ({ ...p, openingCash: "" }));
+      setShowOpenModal(false);
       await reload();
     } catch (err) {
       toast.error(getLocalizedError(err, ar, "تعذر فتح الوردية.", "Failed to open shift."));
@@ -159,7 +161,23 @@ export default function PosWorkspace() {
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="primary-btn"
+            disabled={!canOpenShift}
+            onClick={() => setShowOpenModal(true)}
+            title={
+              !isCashier
+                ? ar ? "متاح ليوزر الكاشير فقط" : "Cashier only"
+                : !isLinkedRep
+                  ? ar ? "يجب ربط الكاشير بمندوب أولاً" : "Link representative first"
+                  : ""
+            }
+          >
+            <AppIcon name="fa-solid fa-plus" size={15} />
+            <span>{ar ? "إضافة وردية" : "Add Shift"}</span>
+          </button>
           <button
             type="button"
             className={tab === "pos" ? "primary-btn" : "pagination-btn"}
@@ -227,107 +245,119 @@ export default function PosWorkspace() {
 
       {tab === "pos" ? (
         <>
-          <form
-            onSubmit={openShift}
-            className="panel"
-            style={{
-              padding: 18,
-              marginBottom: 16,
-              borderRadius: 14,
-              border: "1px solid #e2e8f0",
-            }}
-          >
-            <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>
-              {ar ? "إضافة / فتح وردية جديدة" : "Add / Open New Shift"}
-            </h3>
-
+          {/* Modal for Opening a New Shift */}
+          {showOpenModal && (
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
-                gap: 12,
-                alignItems: "end",
-              }}
+              className="modal-overlay"
+              onClick={() => !submitting && setShowOpenModal(false)}
             >
-              <div className="customer-form-group" style={{ margin: 0 }}>
-                <label>{ar ? "اسم الوردية *" : "Shift Name *"}</label>
-                <input
-                  className="form-input"
-                  required
-                  value={shiftForm.name}
-                  onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
-                  placeholder={ar ? "مثال: وردية الصباح" : "e.g. Morning Shift"}
-                />
-              </div>
-
-              <div className="customer-form-group" style={{ margin: 0 }}>
-                <label>{ar ? "تاريخ الوردية *" : "Shift Date *"}</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  required
-                  value={shiftForm.shiftDate}
-                  onChange={(e) => setShiftForm((p) => ({ ...p, shiftDate: e.target.value }))}
-                />
-              </div>
-
-              <div className="customer-form-group" style={{ margin: 0 }}>
-                <label>{ar ? "وقت البداية *" : "Start Time *"}</label>
-                <input
-                  type="time"
-                  className="form-input"
-                  required
-                  value={shiftForm.startTime}
-                  onChange={(e) => setShiftForm((p) => ({ ...p, startTime: e.target.value }))}
-                />
-              </div>
-
-              <div className="customer-form-group" style={{ margin: 0 }}>
-                <label>{ar ? "وقت النهاية *" : "End Time *"}</label>
-                <input
-                  type="time"
-                  className="form-input"
-                  required
-                  value={shiftForm.endTime}
-                  onChange={(e) => setShiftForm((p) => ({ ...p, endTime: e.target.value }))}
-                />
-              </div>
-
-              <div className="customer-form-group" style={{ margin: 0 }}>
-                <label>{ar ? "عهدة الكاشير" : "Opening Cash"}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.00"
-                  value={shiftForm.openingCash}
-                  onChange={(e) => setShiftForm((p) => ({ ...p, openingCash: e.target.value }))}
-                />
-              </div>
-
-              <div className="customer-form-group" style={{ margin: 0 }}>
-                <label>{ar ? "الكاشير" : "Cashier"}</label>
-                <input className="form-input" value={user?.name || ""} disabled />
-              </div>
-
-              <button
-                type="submit"
-                className="primary-btn"
-                disabled={!canOpenShift || submitting}
-                title={
-                  !isCashier
-                    ? ar ? "متاح ليوزر الكاشير فقط" : "Cashier only"
-                    : !isLinkedRep
-                      ? ar ? "يجب ربط الكاشير بمندوب أولاً" : "Link representative first"
-                      : ""
-                }
+              <form
+                onSubmit={openShift}
+                className="modal-card"
+                onClick={(e) => e.stopPropagation()}
+                style={{ maxWidth: 560, width: "100%" }}
               >
-                <AppIcon name="fa-solid fa-plus" size={15} />
-                <span>{submitting ? (ar ? "جاري الفتح..." : "Opening...") : ar ? "إضافة وردية" : "Add Shift"}</span>
-              </button>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                  <h3 style={{ margin: 0, fontSize: 17 }}>
+                    {ar ? "فتح وردية جديدة (POS)" : "Open New Shift (POS)"}
+                  </h3>
+                  <button
+                    type="button"
+                    className="pagination-btn"
+                    onClick={() => setShowOpenModal(false)}
+                    aria-label={ar ? "إغلاق" : "Close"}
+                  >
+                    <AppIcon name="fa-solid fa-xmark" size={15} />
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                    gap: 12,
+                  }}
+                >
+                  <div className="customer-form-group" style={{ margin: 0 }}>
+                    <label>{ar ? "اسم الوردية *" : "Shift Name *"}</label>
+                    <input
+                      className="form-input"
+                      required
+                      value={shiftForm.name}
+                      onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
+                      placeholder={ar ? "مثال: وردية الصباح" : "e.g. Morning Shift"}
+                    />
+                  </div>
+
+                  <div className="customer-form-group" style={{ margin: 0 }}>
+                    <label>{ar ? "تاريخ الوردية *" : "Shift Date *"}</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      required
+                      value={shiftForm.shiftDate}
+                      onChange={(e) => setShiftForm((p) => ({ ...p, shiftDate: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="customer-form-group" style={{ margin: 0 }}>
+                    <label>{ar ? "وقت البداية *" : "Start Time *"}</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      required
+                      value={shiftForm.startTime}
+                      onChange={(e) => setShiftForm((p) => ({ ...p, startTime: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="customer-form-group" style={{ margin: 0 }}>
+                    <label>{ar ? "وقت النهاية *" : "End Time *"}</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      required
+                      value={shiftForm.endTime}
+                      onChange={(e) => setShiftForm((p) => ({ ...p, endTime: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="customer-form-group" style={{ margin: 0 }}>
+                    <label>{ar ? "عهدة الكاشير (الافتتاحي)" : "Opening Cash"}</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min="0"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={shiftForm.openingCash}
+                      onChange={(e) => setShiftForm((p) => ({ ...p, openingCash: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="customer-form-group" style={{ margin: 0 }}>
+                    <label>{ar ? "الكاشير" : "Cashier"}</label>
+                    <input className="form-input" value={user?.name || ""} disabled />
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => setShowOpenModal(false)}
+                    disabled={submitting}
+                  >
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                  <button type="submit" className="primary-btn" disabled={submitting}>
+                    <AppIcon name="fa-solid fa-check" size={15} />
+                    <span>{submitting ? (ar ? "جاري الفتح..." : "Opening...") : ar ? "فتح الوردية" : "Open Shift"}</span>
+                  </button>
+                </div>
+              </form>
             </div>
-          </form>
+          )}
 
           {/* Inline Close Shift Confirmation */}
           {closingShift && (
