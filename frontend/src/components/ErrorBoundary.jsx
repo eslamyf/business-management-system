@@ -152,6 +152,7 @@ export default class ErrorBoundary extends Component {
 
           {!isChunkError && errorMessage && (
             <details
+              open
               style={{
                 marginTop: "18px",
                 textAlign: isArabic ? "right" : "left",

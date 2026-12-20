@@ -31,11 +31,21 @@ export function getCurrentMonth() {
   return getTodayDate().slice(0, 7);
 }
 
+function toNumericValue(value) {
+  if (value === null || value === undefined || value === "") return 0;
+  if (typeof value === "object") {
+    if (value.$numberDecimal !== undefined) return Number(value.$numberDecimal) || 0;
+    return Number(String(value)) || 0;
+  }
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /**
  * Formats an amount with 2 decimal places in EGP (used in invoices & sales/purchases).
  */
 export function formatCurrencyEGP(amount) {
-  return `${Number(amount || 0).toLocaleString("en-EG", {
+  return `${toNumericValue(amount).toLocaleString("en-EG", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })} EGP`;
@@ -45,7 +55,7 @@ export function formatCurrencyEGP(amount) {
  * Formats a localized money string (ج.م / EGP).
  */
 export function formatLocalizedMoney(value, isArabic, { minDecimals = 0, maxDecimals = 2 } = {}) {
-  return `${Number(value || 0).toLocaleString("en-US", {
+  return `${toNumericValue(value).toLocaleString("en-US", {
     minimumFractionDigits: minDecimals,
     maximumFractionDigits: maxDecimals,
   })} ${isArabic ? "ج.م" : "EGP"}`;

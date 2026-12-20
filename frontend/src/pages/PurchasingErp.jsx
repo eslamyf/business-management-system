@@ -62,10 +62,10 @@ export default function PurchasingErp() {
       api.get("/purchasing/form-41"),
     ]);
     return {
-      suppliers: supRes.data || [],
-      documents: docRes.data || [],
-      lcs: lcRes.data || [],
-      form41: f41Res.data || null,
+      suppliers: Array.isArray(supRes.data) ? supRes.data : [],
+      documents: Array.isArray(docRes.data) ? docRes.data : [],
+      lcs: Array.isArray(lcRes.data) ? lcRes.data : [],
+      form41: f41Res.data && typeof f41Res.data === "object" ? { ...f41Res.data, rows: Array.isArray(f41Res.data.rows) ? f41Res.data.rows : [] } : null,
     };
   }, []);
 
@@ -322,8 +322,8 @@ export default function PurchasingErp() {
                 </tr>
               </thead>
               <tbody>
-                {form41.rows.map((r) => (
-                  <tr key={r.documentNumber}>
+                {(Array.isArray(form41?.rows) ? form41.rows : []).map((r, idx) => (
+                  <tr key={r.documentNumber || `f41-${idx}`}>
                     <td>{r.documentNumber}</td>
                     <td>{String(r.documentDate).slice(0, 10)}</td>
                     <td>{r.supplierName}</td>
@@ -419,7 +419,7 @@ export default function PurchasingErp() {
               </select>
               <select className="form-input" value={docForm.productId} onChange={(e) => setDocForm((p) => ({ ...p, productId: e.target.value }))}>
                 <option value="">{isArabic ? "اختر الصنف (أو اتركه لخدمة)..." : "Select product..."}</option>
-                {products.map((pr, idx) => {
+                {(Array.isArray(products) ? products : []).map((pr, idx) => {
                   const pid = pr.id || pr._id || `prod-${idx}`;
                   return <option key={pid} value={pr.id || pr._id || ""}>{pr.name}</option>;
                 })}

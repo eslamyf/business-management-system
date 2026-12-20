@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AppIcon from "./components/AppIcon";
 import { ToastContext } from "./context/toastContext";
 import { useLanguage } from "./context/languageContext";
 import { generateNumericId } from "./utils/formatters";
@@ -83,15 +84,15 @@ export function ToastProvider({ children }) {
         >
           {toasts.map((toast) => (
             <div key={toast.id} className={`toast-item toast-${toast.type}`} role="status">
-              <i
-                className={
+              <AppIcon
+                name={
                   toast.type === "success"
                     ? "fa-solid fa-circle-check"
                     : toast.type === "error"
                       ? "fa-solid fa-circle-exclamation"
                       : "fa-solid fa-circle-info"
                 }
-                aria-hidden="true"
+                size={15}
               />
               <span>{toast.message}</span>
               <button
