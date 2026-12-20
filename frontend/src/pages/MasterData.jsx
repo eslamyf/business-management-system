@@ -58,6 +58,54 @@ const PERMISSION_LABELS_AR = {
   "portal.returns.create": "بوابة العميل (طلب مرتجع)",
 };
 
+const FEATURE_GROUPS = [
+  {
+    id: "basics",
+    ar: "الأساسيات",
+    en: "Basics",
+    items: [
+      { key: "customers", ar: "العملاء", en: "Customers", perms: ["customers.view", "customers.manage"] },
+      { key: "products", ar: "الأصناف والمنتجات", en: "Products", perms: ["inventory.view", "inventory.manage"] },
+      { key: "sales", ar: "المبيعات والفواتير", en: "Sales & Invoices", perms: ["sales.view", "sales.manage"] },
+      { key: "pos", ar: "نقطة البيع (POS)", en: "POS", perms: ["pos.use", "pos.reports.view"] },
+      { key: "returns", ar: "المرتجعات", en: "Returns", perms: ["returns.view", "returns.manage"] },
+    ],
+  },
+  {
+    id: "purchasing",
+    ar: "المشتريات والمخازن",
+    en: "Purchasing & Inventory",
+    items: [
+      { key: "purchases", ar: "المشتريات والموردون", en: "Purchases & Suppliers", perms: ["purchases.view", "purchases.manage"] },
+    ],
+  },
+  {
+    id: "finance",
+    ar: "الخزنة والمحاسبة",
+    en: "Treasury & Accounting",
+    items: [
+      { key: "expenses", ar: "المصروفات وأذون الصرف", en: "Expenses", perms: ["expenses.view", "expenses.manage"] },
+      { key: "treasury", ar: "الخزنة والبنوك والشيكات", en: "Treasury & Checks", perms: ["treasury.vouchers.view", "treasury.vouchers.create", "treasury.vouchers.post", "treasury.checks.manage"] },
+      { key: "accounting", ar: "المحاسبة والقيود", en: "Accounting & GL", perms: ["accounting.coa.view", "accounting.journals.view", "accounting.journals.create", "accounting.journals.post"] },
+      { key: "reports", ar: "التقارير المالية", en: "Financial Reports", perms: ["accounting.reports.view"] },
+    ],
+  },
+  {
+    id: "advanced",
+    ar: "متقدم (حسب الحاجة)",
+    en: "Advanced (Optional)",
+    items: [
+      { key: "eta", ar: "الضرائب وETA", en: "Tax & ETA", perms: ["sales.eta.submit"] },
+      { key: "hr", ar: "الموارد البشرية والرواتب", en: "HR & Payroll", perms: ["hr.view", "hr.payroll.manage"] },
+      { key: "assets", ar: "الأصول الثابتة", en: "Fixed Assets", perms: ["assets.view", "assets.manage"] },
+      { key: "projects", ar: "المشاريع والمستخلصات", en: "Projects", perms: ["projects.view", "projects.manage"] },
+      { key: "crm", ar: "إدارة العملاء المحتملين (CRM)", en: "CRM", perms: ["crm.view", "crm.manage"] },
+    ],
+  },
+];
+
+const BASIC_PRESET_PERMS = FEATURE_GROUPS[0].items.flatMap((i) => i.perms);
+
 export default function MasterData() {
   const { language } = useLanguage();
   const ar = language === "ar";
@@ -75,6 +123,8 @@ export default function MasterData() {
   const [form, setForm] = useState({});
   const [editingRole, setEditingRole] = useState(null);
   const [savingRole, setSavingRole] = useState(false);
+  const [editingUserFeatures, setEditingUserFeatures] = useState(null);
+  const [savingUserFeatures, setSavingUserFeatures] = useState(false);
 
   const fetchMasterData = useCallback(async () => {
     const [supplierRes, employeeRes, representativeRes, userRes, roleRes] = await Promise.all([
@@ -168,6 +218,52 @@ export default function MasterData() {
       await reload();
     } catch (err) {
       toast.error(getLocalizedError(err, ar));
+    }
+  }
+
+  function openUserFeaturesModal(userItem) {
+    setEditingUserFeatures({
+      id: userItem.id,
+      name: userItem.name,
+      role: userItem.role,
+      selectedPerms: Array.isArray(userItem.customPermissions)
+        ? [...userItem.customPermissions]
+        : [],
+    });
+  }
+
+  function toggleUserFeature(featurePerms) {
+    if (!editingUserFeatures) return;
+    setEditingUserFeatures((prev) => {
+      const set = new Set(prev.selectedPerms || []);
+      const allSelected = featurePerms.every((p) => set.has(p));
+      if (allSelected) {
+        featurePerms.forEach((p) => set.delete(p));
+      } else {
+        featurePerms.forEach((p) => set.add(p));
+      }
+      return { ...prev, selectedPerms: Array.from(set) };
+    });
+  }
+
+  async function saveUserFeatures() {
+    if (!editingUserFeatures) return;
+    setSavingUserFeatures(true);
+    try {
+      await api.put(`/org/users/${editingUserFeatures.id}`, {
+        customPermissions: editingUserFeatures.selectedPerms,
+      });
+      toast.success(
+        ar
+          ? `تم تحديث المميزات الظاهرة لحساب ${editingUserFeatures.name}`
+          : `Updated visible features for ${editingUserFeatures.name}`
+      );
+      setEditingUserFeatures(null);
+      await reload();
+    } catch (err) {
+      toast.error(getLocalizedError(err, ar));
+    } finally {
+      setSavingUserFeatures(false);
     }
   }
 
@@ -520,6 +616,7 @@ export default function MasterData() {
                   <th>{ar ? "البريد الإلكتروني" : "Email"}</th>
                   <th>{ar ? "نوع الحساب / الصلاحية" : "Role"}</th>
                   <th>{ar ? "المندوب / العميل المرتبط" : "Linked Entity"}</th>
+                  <th>{ar ? "المميزات الظاهرة" : "Visible Features"}</th>
                   <th>{ar ? "الحالة" : "Status"}</th>
                 </tr>
               </thead>
@@ -547,6 +644,34 @@ export default function MasterData() {
                       {u.role === "customer"
                         ? u.customerId?.name || (ar ? "عميل مرتبط تلقائياً" : "Linked Customer")
                         : u.representativeId?.nameAr || "—"}
+                    </td>
+                    <td>
+                      {u.role === "admin" ? (
+                        <span className="status-badge status-paid">
+                          {ar ? "كامل الصلاحيات" : "Full Access"}
+                        </span>
+                      ) : u.role === "customer" ? (
+                        <span style={{ fontSize: "12px", color: "#64748b" }}>
+                          {ar ? "بوابة العميل فقط" : "Portal Only"}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="pagination-btn"
+                          onClick={() => openUserFeaturesModal(u)}
+                        >
+                          <AppIcon name="fa-solid fa-sliders" size={14} />
+                          <span>
+                            {Array.isArray(u.customPermissions) && u.customPermissions.length > 0
+                              ? ar
+                                ? `مخصص (${u.customPermissions.length})`
+                                : `Custom (${u.customPermissions.length})`
+                              : ar
+                                ? "تخصيص المميزات"
+                                : "Customize"}
+                          </span>
+                        </button>
+                      )}
                     </td>
                     <td>
                       <button
@@ -678,6 +803,144 @@ export default function MasterData() {
             </table>
           </div>
         </>
+      )}
+      {editingUserFeatures && (
+        <div
+          className="modal-overlay"
+          onClick={() => !savingUserFeatures && setEditingUserFeatures(null)}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "620px", width: "95%", maxHeight: "88vh", overflowY: "auto" }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>
+                  {ar
+                    ? `تخصيص المميزات الظاهرة: ${editingUserFeatures.name}`
+                    : `Customize Features: ${editingUserFeatures.name}`}
+                </h3>
+                <p style={{ margin: "4px 0 0", fontSize: 13, color: "#64748b" }}>
+                  {ar
+                    ? "اختر المميزات التي تريد إظهارها لهذا الحساب فقط. لو تركت الكل فارغاً سيستخدم صلاحيات الدور الافتراضية."
+                    : "Choose which features appear for this account. Leaving all unchecked uses role defaults."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() => setEditingUserFeatures(null)}
+                aria-label={ar ? "إغلاق" : "Close"}
+              >
+                <AppIcon name="fa-solid fa-xmark" size={16} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() =>
+                  setEditingUserFeatures((prev) => ({
+                    ...prev,
+                    selectedPerms: [...BASIC_PRESET_PERMS],
+                  }))
+                }
+              >
+                {ar ? "الأساسيات فقط" : "Basics Only"}
+              </button>
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() =>
+                  setEditingUserFeatures((prev) => ({
+                    ...prev,
+                    selectedPerms: [],
+                  }))
+                }
+              >
+                {ar ? "إعادة للوضع الافتراضي" : "Reset to Role Default"}
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gap: 12 }}>
+              {FEATURE_GROUPS.map((group) => (
+                <div
+                  key={group.id}
+                  style={{
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 10,
+                    padding: 12,
+                    background: "#f8fafc",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 8, color: "#0f172a" }}>
+                    {ar ? group.ar : group.en}
+                  </div>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                      gap: 8,
+                    }}
+                  >
+                    {group.items.map((item) => {
+                      const checked = item.perms.every((p) =>
+                        editingUserFeatures.selectedPerms.includes(p)
+                      );
+                      return (
+                        <label
+                          key={item.key}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "8px 10px",
+                            borderRadius: 8,
+                            border: `1px solid ${checked ? "#2563eb" : "#e2e8f0"}`,
+                            background: checked ? "#eff6ff" : "#ffffff",
+                            cursor: "pointer",
+                            fontSize: 13,
+                            fontWeight: 600,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleUserFeature(item.perms)}
+                          />
+                          <span>{ar ? item.ar : item.en}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() => setEditingUserFeatures(null)}
+                disabled={savingUserFeatures}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={saveUserFeatures}
+                disabled={savingUserFeatures}
+              >
+                {savingUserFeatures
+                  ? ar ? "جاري الحفظ..." : "Saving..."
+                  : ar ? "حفظ المميزات" : "Save Features"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

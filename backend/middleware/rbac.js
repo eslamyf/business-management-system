@@ -140,6 +140,12 @@ async function resolveUserPermissions(user) {
     return new Set(LEGACY_ROLE_PERMISSIONS.customer);
   }
 
+  // If the admin explicitly configured customPermissions for a non-admin user
+  // (without a custom roleId), treat them as the exact allowlist of features.
+  if (Array.isArray(user.customPermissions) && user.customPermissions.length > 0 && !user.roleId) {
+    return new Set(user.customPermissions);
+  }
+
   const perms = new Set(user.customPermissions || []);
   if (user.roleId) {
     const roleDoc = await Role.findById(user.roleId).lean();

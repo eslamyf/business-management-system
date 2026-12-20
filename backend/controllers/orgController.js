@@ -12,6 +12,7 @@ const AppError = require("../errors/AppError");
 const { ensureErpFoundation } = require("../seed/erpSeed");
 const { logAudit } = require("../services/auditService");
 const { PERMISSION_CATALOG } = require("../middleware/rbac");
+const { invalidateUserCache } = require("../middleware/auth");
 const { ensureLinkedCustomerForUser } = require("./authController");
 
 async function resolveCompanyId(req) {
@@ -417,6 +418,7 @@ async function updateUser(req, res, next) {
     }
 
     await user.save();
+    invalidateUserCache(user._id);
     if (user.role === "customer" && !user.customerId) {
       await ensureLinkedCustomerForUser(user);
     }
