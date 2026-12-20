@@ -8,6 +8,7 @@ import { getLocalizedError } from "../utils/errorMessages";
 import API from "../api/axios";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { canAccessRoute, getDefaultRouteForUser } from "../utils/permissions";
+import AppIcon from "../components/AppIcon";
 
 export default function Login() {
   const { login, isAuthenticated, user } = useAuth();
@@ -115,7 +116,7 @@ export default function Login() {
         <aside className="erp-auth-aside">
           <div>
             <span className="erp-auth-aside-badge">
-              <i className="fa-solid fa-shield-halved" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-shield-halved" size={15} />
               <span>{ar ? "ميزان لإدارة الأعمال · 2.0" : "Mizan ERP · v2.0"}</span>
             </span>
 
@@ -133,15 +134,15 @@ export default function Login() {
 
           <ul className="erp-auth-features">
             <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-circle-check" size={15} />
               <span>{ar ? "فواتير وأذون صرف بجميع المقاسات جاهزة للطباعة والتصدير" : "Vouchers & invoices in all sizes with PDF / Excel export"}</span>
             </li>
             <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-circle-check" size={15} />
               <span>{ar ? "تظبيط تلقائي للمخزن والحسابات مع كل فاتورة" : "Real-time stock & accounting reconciliation"}</span>
             </li>
             <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-circle-check" size={15} />
               <span>{ar ? "صلاحيات للمدير والمحاسب والموظفين" : "Role-based access control & audit trail"}</span>
             </li>
           </ul>
@@ -152,7 +153,7 @@ export default function Login() {
             <div className="auth-top-bar">
               <Logo />
               <button type="button" className="language-toggle" onClick={toggleLanguage}>
-                <i className="fa-solid fa-globe" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-globe" size={15} />
                 <span>{ar ? "EN" : "AR"}</span>
               </button>
             </div>
@@ -168,7 +169,7 @@ export default function Login() {
 
             {error && (
               <div className="auth-error" role="alert">
-                <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-circle-exclamation" size={15} />
                 <span>{error}</span>
               </div>
             )}
@@ -214,12 +215,12 @@ export default function Login() {
               <button type="submit" className="primary-btn auth-submit" disabled={submitting}>
                 {submitting ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
                     <span>{ar ? "جاري التحقق..." : "Signing in..."}</span>
                   </>
                 ) : (
                   <>
-                    <i className="fa-solid fa-right-to-bracket" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-right-to-bracket" size={15} />
                     <span>{ar ? "دخول للنظام" : "Sign In"}</span>
                   </>
                 )}
@@ -232,10 +233,10 @@ export default function Login() {
               }}>
                 <section className="auth-recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title" dir={ar ? "rtl" : "ltr"}>
                   <button type="button" className="auth-recovery-close" aria-label={ar ? "إغلاق" : "Close"} onClick={closeRecovery}>
-                    <i className="fa-solid fa-xmark" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-xmark" size={15} />
                   </button>
                   <div className="auth-recovery-icon">
-                    <i className="fa-solid fa-shield-halved" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-shield-halved" size={15} />
                   </div>
                   <div className="auth-recovery-heading">
                     <h3 id="recovery-title">{ar ? "استعادة كلمة المرور" : "Reset your password"}</h3>
@@ -248,9 +249,9 @@ export default function Login() {
                     </div>
                     <button type="button" className="secondary-btn auth-recovery-send" onClick={sendRecoveryCode} disabled={recoverySubmitting || !recoveryEmail.trim()}>
                       {recoverySubmitting ? (
-                        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
                       ) : (
-                        <i className="fa-solid fa-paper-plane" aria-hidden="true" />
+                        <AppIcon name="fa-solid fa-paper-plane" size={15} />
                       )}
                       <span>{ar ? "إرسال رمز OTP" : "Send OTP code"}</span>
                     </button>
@@ -265,7 +266,7 @@ export default function Login() {
                     <div className="auth-recovery-actions">
                       <button type="button" className="auth-recovery-cancel" onClick={closeRecovery} disabled={recoverySubmitting}>{ar ? "إلغاء" : "Cancel"}</button>
                       <button type="submit" className="primary-btn" disabled={recoverySubmitting || recoveryCode.length !== 6 || newPassword.length < 6}>
-                        {recoverySubmitting ? <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> : null}
+                        {recoverySubmitting ? <AppIcon name="fa-solid fa-spinner fa-spin" size={15} /> : null}
                         <span>{ar ? "تغيير كلمة المرور" : "Reset password"}</span>
                       </button>
                     </div>

@@ -1,3 +1,4 @@
+import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/authContext";
@@ -438,7 +439,7 @@ export default function Dashboard() {
         </div>
 
         <div className="erp-date-pill">
-          <i className="fa-regular fa-calendar" aria-hidden="true" />
+          <AppIcon name="fa-regular fa-calendar" size={15} />
           <span>{formattedToday}</span>
         </div>
       </div>
@@ -454,7 +455,7 @@ export default function Dashboard() {
               onClick={() => navigate(tile.route)}
             >
               <div className="erp-kpi-icon">
-                <i className={tile.icon} aria-hidden="true" />
+                <AppIcon name={tile.icon} size={18} />
               </div>
               <div className="erp-kpi-meta">
                 <span className="erp-kpi-label">{tile.label}</span>
@@ -509,7 +510,7 @@ export default function Dashboard() {
                   className={`erp-chart-tab ${weeklyMode === "sales" ? "active" : ""}`}
                   onClick={() => setWeeklyMode("sales")}
                 >
-                  <i className="fa-solid fa-truck-fast" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-truck-fast" size={15} />
                   <span>{ar ? "المبيعات" : "Sales"}</span>
                 </button>
               )}
@@ -519,7 +520,7 @@ export default function Dashboard() {
                   className={`erp-chart-tab ${weeklyMode === "purchases" ? "active" : ""}`}
                   onClick={() => setWeeklyMode("purchases")}
                 >
-                  <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-cart-shopping" size={15} />
                   <span>{ar ? "المشتريات" : "Purchases"}</span>
                 </button>
               )}
@@ -583,7 +584,7 @@ export default function Dashboard() {
                   className={`erp-chart-tab ${monthlyMode === "sales" ? "active" : ""}`}
                   onClick={() => setMonthlyMode("sales")}
                 >
-                  <i className="fa-solid fa-truck-fast" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-truck-fast" size={15} />
                   <span>{ar ? "المبيعات" : "Sales"}</span>
                 </button>
               )}
@@ -593,7 +594,7 @@ export default function Dashboard() {
                   className={`erp-chart-tab ${monthlyMode === "purchases" ? "active" : ""}`}
                   onClick={() => setMonthlyMode("purchases")}
                 >
-                  <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-cart-shopping" size={15} />
                   <span>{ar ? "المشتريات" : "Purchases"}</span>
                 </button>
               )}
@@ -645,7 +646,7 @@ export default function Dashboard() {
               <strong>{money(analytics.totalSales)}</strong>
             </div>
             <div className="erp-fin-badge">
-              <i className="fa-solid fa-arrow-trend-up" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-arrow-trend-up" size={15} />
             </div>
           </div>
         )}
@@ -657,7 +658,7 @@ export default function Dashboard() {
               <strong>{money(analytics.totalPurchases)}</strong>
             </div>
             <div className="erp-fin-badge amber">
-              <i className="fa-solid fa-cart-shopping" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-cart-shopping" size={15} />
             </div>
           </div>
         )}
@@ -669,7 +670,7 @@ export default function Dashboard() {
               <strong>{money(analytics.avgSaleValue)}</strong>
             </div>
             <div className="erp-fin-badge">
-              <i className="fa-solid fa-calculator" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-calculator" size={15} />
             </div>
           </div>
         )}
@@ -681,7 +682,7 @@ export default function Dashboard() {
               <strong>{money(totalExpenses)}</strong>
             </div>
             <div className="erp-fin-badge red">
-              <i className="fa-solid fa-wallet" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-wallet" size={15} />
             </div>
           </div>
         )}

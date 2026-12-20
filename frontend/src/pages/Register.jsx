@@ -6,6 +6,7 @@ import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
 import { getDefaultRouteForUser } from "../utils/permissions";
+import AppIcon from "../components/AppIcon";
 
 export default function Register() {
   const { register, isAuthenticated, user } = useAuth();
@@ -70,7 +71,7 @@ export default function Register() {
         <aside className="erp-auth-aside">
           <div>
             <span className="erp-auth-aside-badge">
-              <i className="fa-solid fa-building-columns" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-building-columns" size={15} />
               <span>{ar ? "ميزان لإدارة الأعمال · 2.0" : "Mizan ERP · v2.0"}</span>
             </span>
 
@@ -88,15 +89,15 @@ export default function Register() {
 
           <ul className="erp-auth-features">
             <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-circle-check" size={15} />
               <span>{ar ? "رسومات بيانية لمتابعة البيع أسبوعياً وشهرياً" : "Weekly & monthly analytical charts"}</span>
             </li>
             <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-circle-check" size={15} />
               <span>{ar ? "تصدير سريع لـ Excel وطباعة PDF" : "Instant Excel export & PDF print previews"}</span>
             </li>
             <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-circle-check" size={15} />
               <span>{ar ? "شغال عربي وإنجليزي بالكامل" : "Full Arabic RTL & English LTR support"}</span>
             </li>
           </ul>
@@ -107,7 +108,7 @@ export default function Register() {
             <div className="auth-top-bar">
               <Logo />
               <button type="button" className="language-toggle" onClick={toggleLanguage}>
-                <i className="fa-solid fa-globe" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-globe" size={15} />
                 <span>{ar ? "EN" : "AR"}</span>
               </button>
             </div>
@@ -123,7 +124,7 @@ export default function Register() {
 
             {error && (
               <div className="auth-error" role="alert">
-                <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-circle-exclamation" size={15} />
                 <span>{error}</span>
               </div>
             )}
@@ -213,12 +214,12 @@ export default function Register() {
               <button type="submit" className="primary-btn auth-submit" disabled={submitting}>
                 {submitting ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
                     <span>{ar ? "جاري إنشاء الحساب..." : "Creating account..."}</span>
                   </>
                 ) : (
                   <>
-                    <i className="fa-solid fa-user-plus" aria-hidden="true" />
+                    <AppIcon name="fa-solid fa-user-plus" size={15} />
                     <span>{ar ? "إنشاء الحساب" : "Create Account"}</span>
                   </>
                 )}

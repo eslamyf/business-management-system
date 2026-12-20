@@ -8,6 +8,7 @@ import ExportMenu from "../components/ExportMenu";
 import PrintPreviewModal from "../components/PrintPreviewModal";
 import { formatDisplayDate, formatLocalizedMoney } from "../utils/formatters";
 import { getLocalizedError } from "../utils/errorMessages";
+import AppIcon from "../components/AppIcon";
 
 const VALID_TABS = ["overview", "shop", "invoices", "returns", "profile"];
 
@@ -377,7 +378,7 @@ export default function CustomerPortal() {
   if (loading) {
     return (
       <div className="fullpage-loader" role="status">
-        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
         <span>{ar ? "جاري تحميل لوحة العميل..." : "Loading your portal..."}</span>
       </div>
     );
@@ -411,7 +412,7 @@ export default function CustomerPortal() {
             className="primary-btn"
             onClick={() => setActiveTab("shop")}
           >
-            <i className="fa-solid fa-cart-plus" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-cart-plus" size={15} />
             <span>
               {ar ? "طلب أوردر جديد" : "New Order"}
               {cart.length > 0 ? ` (${cart.length})` : ""}
@@ -425,7 +426,7 @@ export default function CustomerPortal() {
               setInvoiceSubView("statement");
             }}
           >
-            <i className="fa-solid fa-file-invoice-dollar" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-file-invoice-dollar" size={15} />
             <span>{ar ? "كشف حسابي" : "My Statement"}</span>
           </button>
         </div>
@@ -434,7 +435,7 @@ export default function CustomerPortal() {
       {error && (
         <div className="api-error-banner" role="alert" style={{ marginBottom: 16 }}>
           <div>
-            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+            <AppIcon name="fa-solid fa-triangle-exclamation" size={15} />
             <span>{error}</span>
           </div>
           <button type="button" className="pagination-btn" onClick={loadPortal}>
@@ -475,7 +476,7 @@ export default function CustomerPortal() {
             className={activeTab === t.id ? "primary-btn" : "secondary-btn"}
             onClick={() => setActiveTab(t.id)}
           >
-            <i className={`fa-solid ${t.icon}`} aria-hidden="true" />
+            <AppIcon name={t.icon} size={15} />
             <span>{t.label}</span>
           </button>
         ))}
@@ -492,7 +493,7 @@ export default function CustomerPortal() {
                 onClick={() => setActiveTab("invoices")}
               >
                 <div className="erp-kpi-icon">
-                  <i className="fa-solid fa-bag-shopping" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-bag-shopping" size={15} />
                 </div>
                 <div className="erp-kpi-meta">
                   <span className="erp-kpi-label">{ar ? "إجمالي مشترياتي" : "My Total Orders"}</span>
@@ -506,7 +507,7 @@ export default function CustomerPortal() {
                 onClick={() => setActiveTab("invoices")}
               >
                 <div className="erp-kpi-icon">
-                  <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-circle-check" size={15} />
                 </div>
                 <div className="erp-kpi-meta">
                   <span className="erp-kpi-label">{ar ? "إجمالي المسدد" : "Total Paid"}</span>
@@ -523,7 +524,7 @@ export default function CustomerPortal() {
                 }}
               >
                 <div className="erp-kpi-icon">
-                  <i className="fa-solid fa-clock" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-clock" size={15} />
                 </div>
                 <div className="erp-kpi-meta">
                   <span className="erp-kpi-label">{ar ? "الرصيد المستحق عليّ" : "Pending Balance"}</span>
@@ -537,7 +538,7 @@ export default function CustomerPortal() {
                 onClick={() => setActiveTab("invoices")}
               >
                 <div className="erp-kpi-icon">
-                  <i className="fa-solid fa-receipt" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-receipt" size={15} />
                 </div>
                 <div className="erp-kpi-meta">
                   <span className="erp-kpi-label">{ar ? "عدد فواتيري" : "Invoices Count"}</span>
@@ -551,7 +552,7 @@ export default function CustomerPortal() {
                 onClick={() => setActiveTab("returns")}
               >
                 <div className="erp-kpi-icon">
-                  <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-rotate-left" size={15} />
                 </div>
                 <div className="erp-kpi-meta">
                   <span className="erp-kpi-label">{ar ? "إجمالي مرتجعاتي" : "My Returns"}</span>
@@ -565,7 +566,7 @@ export default function CustomerPortal() {
                 onClick={() => setActiveTab("shop")}
               >
                 <div className="erp-kpi-icon">
-                  <i className="fa-solid fa-boxes-stacked" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-boxes-stacked" size={15} />
                 </div>
                 <div className="erp-kpi-meta">
                   <span className="erp-kpi-label">{ar ? "أصناف متاحة للطلب" : "Available Items"}</span>
@@ -646,7 +647,7 @@ export default function CustomerPortal() {
                                 onClick={() => handlePrintInvoice(inv)}
                                 title={ar ? "معاينة وطباعة" : "Print"}
                               >
-                                <i className="fa-solid fa-print" aria-hidden="true" />
+                                <AppIcon name="fa-solid fa-print" size={15} />
                               </button>
                               {inv.returnableQty > 0 && (
                                 <button
@@ -655,7 +656,7 @@ export default function CustomerPortal() {
                                   onClick={() => handleOpenReturnForInvoice(inv)}
                                   title={ar ? "طلب مرتجع" : "Request Return"}
                                 >
-                                  <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+                                  <AppIcon name="fa-solid fa-rotate-left" size={15} />
                                 </button>
                               )}
                             </div>
@@ -716,7 +717,7 @@ export default function CustomerPortal() {
                   className="primary-btn"
                   onClick={() => setActiveTab("shop")}
                 >
-                  <i className="fa-solid fa-store" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-store" size={15} />
                   <span>{ar ? "تصفح المتجر" : "Browse Catalog"}</span>
                 </button>
                 <button
@@ -724,7 +725,7 @@ export default function CustomerPortal() {
                   className="secondary-btn"
                   onClick={() => setActiveTab("profile")}
                 >
-                  <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-pen-to-square" size={15} />
                   <span>{ar ? "تعديل بياناتي" : "Edit My Info"}</span>
                 </button>
               </div>
@@ -856,7 +857,7 @@ export default function CustomerPortal() {
                         onClick={() => addToCart(prod)}
                         style={{ width: "100%", justifyContent: "center" }}
                       >
-                        <i className="fa-solid fa-cart-plus" aria-hidden="true" />
+                        <AppIcon name="fa-solid fa-cart-plus" size={15} />
                         <span>
                           {!prod.available
                             ? ar
@@ -999,7 +1000,7 @@ export default function CustomerPortal() {
                   disabled={submittingOrder}
                   style={{ width: "100%", justifyContent: "center" }}
                 >
-                  <i className="fa-solid fa-paper-plane" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-paper-plane" size={15} />
                   <span>
                     {submittingOrder
                       ? ar
@@ -1026,7 +1027,7 @@ export default function CustomerPortal() {
                 className={invoiceSubView === "invoices" ? "primary-btn" : "secondary-btn"}
                 onClick={() => setInvoiceSubView("invoices")}
               >
-                <i className="fa-solid fa-file-invoice" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-file-invoice" size={15} />
                 <span>{ar ? "فواتيري وطلباتي" : "My Invoices"}</span>
               </button>
               <button
@@ -1034,7 +1035,7 @@ export default function CustomerPortal() {
                 className={invoiceSubView === "statement" ? "primary-btn" : "secondary-btn"}
                 onClick={() => setInvoiceSubView("statement")}
               >
-                <i className="fa-solid fa-book-open" aria-hidden="true" />
+                <AppIcon name="fa-solid fa-book-open" size={15} />
                 <span>{ar ? "كشف الحساب التفصيلي" : "Account Statement"}</span>
               </button>
             </div>
@@ -1138,7 +1139,7 @@ export default function CustomerPortal() {
                               className="pagination-btn"
                               onClick={() => handlePrintInvoice(inv)}
                             >
-                              <i className="fa-solid fa-print" aria-hidden="true" />
+                              <AppIcon name="fa-solid fa-print" size={15} />
                               <span>{ar ? "طباعة" : "Print"}</span>
                             </button>
                             {inv.returnableQty > 0 && (
@@ -1147,7 +1148,7 @@ export default function CustomerPortal() {
                                 className="pagination-btn"
                                 onClick={() => handleOpenReturnForInvoice(inv)}
                               >
-                                <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+                                <AppIcon name="fa-solid fa-rotate-left" size={15} />
                                 <span>{ar ? "مرتجع" : "Return"}</span>
                               </button>
                             )}
@@ -1277,7 +1278,7 @@ export default function CustomerPortal() {
                 </div>
 
                 <button type="submit" className="primary-btn" disabled={submittingReturn}>
-                  <i className="fa-solid fa-rotate-left" aria-hidden="true" />
+                  <AppIcon name="fa-solid fa-rotate-left" size={15} />
                   <span>
                     {submittingReturn
                       ? ar
@@ -1419,7 +1420,7 @@ export default function CustomerPortal() {
             </div>
 
             <button type="submit" className="primary-btn" disabled={savingProfile}>
-              <i className="fa-solid fa-floppy-disk" aria-hidden="true" />
+              <AppIcon name="fa-solid fa-floppy-disk" size={15} />
               <span>
                 {savingProfile
                   ? ar
