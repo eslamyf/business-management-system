@@ -676,11 +676,60 @@ export default function MasterData() {
                     <td>
                       <button
                         type="button"
-                        className={`status-badge ${u.isActive ? "status-paid" : "status-pending"}`}
-                        style={{ border: "none", cursor: "pointer" }}
+                        role="switch"
+                        aria-checked={Boolean(u.isActive)}
                         onClick={() => handleQuickUserUpdate(u, { isActive: !u.isActive })}
+                        title={
+                          u.isActive
+                            ? ar ? "اضغط لإيقاف الحساب" : "Click to disable"
+                            : ar ? "اضغط لتفعيل الحساب" : "Click to enable"
+                        }
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 8,
+                          border: "none",
+                          background: "transparent",
+                          padding: "4px 6px",
+                          cursor: "pointer",
+                        }}
                       >
-                        {u.isActive ? (ar ? "نشط (إيقاف؟)" : "Active") : ar ? "موقوف (تفعيل؟)" : "Disabled"}
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            position: "relative",
+                            width: 38,
+                            height: 22,
+                            borderRadius: 999,
+                            background: u.isActive ? "#10b981" : "#cbd5e1",
+                            transition: "background 0.2s ease",
+                            display: "inline-block",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <span
+                            style={{
+                              position: "absolute",
+                              top: 3,
+                              insetInlineStart: u.isActive ? 19 : 3,
+                              width: 16,
+                              height: 16,
+                              borderRadius: "50%",
+                              background: "#ffffff",
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                              transition: "inset-inline-start 0.2s ease",
+                            }}
+                          />
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            color: u.isActive ? "#047857" : "#64748b",
+                          }}
+                        >
+                          {u.isActive ? (ar ? "نشط" : "Active") : ar ? "موقوف" : "Disabled"}
+                        </span>
                       </button>
                     </td>
                   </tr>
