@@ -428,6 +428,37 @@ async function updateUser(req, res, next) {
   }
 }
 
+async function deleteUser(req, res, next) {
+  try {
+    const targetId = String(req.params.id || "").trim();
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      throw new AppError("معرّف المستخدم غير صالح.", 400, "INVALID_USER_ID");
+    }
+    if (String(req.user?._id) === targetId) {
+      throw new AppError("لا يمكنك حذف حسابك الحالي الذي تسجّل به الدخول.", 400, "CANNOT_DELETE_SELF");
+    }
+
+    const user = await User.findById(targetId);
+    if (!user) throw new AppError("الحساب غير موجود.", 404, "USER_NOT_FOUND");
+
+    await User.deleteOne({ _id: user._id });
+    invalidateUserCache(user._id);
+
+    await logAudit({
+      companyId: user.companyId || req.user?.companyId || null,
+      userId: req.user?._id,
+      action: "USER_DELETED",
+      entityType: "User",
+      entityId: String(user._id),
+      metadata: { email: user.email, role: user.role },
+    }).catch(() => {});
+
+    return res.json({ message: "تم حذف الحساب بنجاح.", deletedId: String(user._id) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function listRepresentatives(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
@@ -467,6 +498,7 @@ module.exports = {
   listUsers,
   createUser,
   updateUser,
+  deleteUser,
   listRepresentatives,
   createRepresentative,
 };

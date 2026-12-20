@@ -33,6 +33,7 @@ router.put("/roles/:id", requirePermission("org.roles.manage"), ctrl.updateRole)
 router.get("/users", requirePermission("org.roles.view"), ctrl.listUsers);
 router.post("/users", requirePermission("org.roles.manage"), ctrl.createUser);
 router.put("/users/:id", requirePermission("org.roles.manage"), ctrl.updateUser);
+router.delete("/users/:id", requirePermission("org.roles.manage"), ctrl.deleteUser);
 
 router.get("/representatives", requirePermission("org.roles.view", "pos.use", "sales.view"), ctrl.listRepresentatives);
 router.post("/representatives", requirePermission("org.roles.manage"), ctrl.createRepresentative);

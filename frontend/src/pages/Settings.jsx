@@ -25,6 +25,8 @@ export default function Settings() {
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPasswordVal, setResetPasswordVal] = useState("");
   const [resettingPwd, setResettingPwd] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const loadManagedUsers = useCallback(async () => {
     if (!canManageUsers) return;
@@ -90,6 +92,24 @@ export default function Settings() {
       showToast(getLocalizedError(err, ar, "تعذر تغيير كلمة المرور.", "Failed to reset password."), "error");
     } finally {
       setResettingPwd(false);
+    }
+  }
+
+  async function handleConfirmDeleteUser() {
+    if (!deleteTarget) return;
+    setDeletingUser(true);
+    try {
+      await api.delete(`/org/users/${deleteTarget.id}`);
+      showToast(
+        ar ? `تم حذف حساب ${deleteTarget.name} بنجاح` : `Deleted account ${deleteTarget.name}`,
+        "success"
+      );
+      setDeleteTarget(null);
+      await loadManagedUsers();
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر حذف الحساب.", "Failed to delete account."), "error");
+    } finally {
+      setDeletingUser(false);
     }
   }
 
@@ -465,6 +485,58 @@ export default function Settings() {
             </form>
           )}
 
+          {deleteTarget && (
+            <div
+              role="alertdialog"
+              aria-label={ar ? "تأكيد حذف الحساب" : "Confirm account deletion"}
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 10,
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: 12,
+                marginBottom: 14,
+                borderRadius: 10,
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
+              }}
+            >
+              <strong style={{ fontSize: 13, color: "#991b1b" }}>
+                {ar
+                  ? `هل أنت متأكد من حذف حساب "${deleteTarget.name}" (${deleteTarget.email}) نهائياً؟`
+                  : `Permanently delete account "${deleteTarget.name}" (${deleteTarget.email})?`}
+              </strong>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteUser}
+                  disabled={deletingUser}
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: 8,
+                    border: "none",
+                    background: "#dc2626",
+                    color: "#fff",
+                    fontWeight: 700,
+                    fontSize: 13,
+                    cursor: "pointer",
+                  }}
+                >
+                  {deletingUser ? (ar ? "جاري الحذف..." : "Deleting...") : ar ? "نعم، احذف الحساب" : "Yes, Delete"}
+                </button>
+                <button
+                  type="button"
+                  className="pagination-btn"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deletingUser}
+                >
+                  {ar ? "إلغاء" : "Cancel"}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="table-wrapper">
             <table className="data-table">
               <thead>
@@ -488,17 +560,34 @@ export default function Settings() {
                       </span>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="pagination-btn"
-                        onClick={() => {
-                          setResetTarget({ id: u.id || u._id, name: u.name, email: u.email });
-                          setResetPasswordVal("");
-                        }}
-                      >
-                        <AppIcon name="fa-solid fa-key" size={13} />
-                        <span>{ar ? "تغيير كلمة المرور" : "Reset Password"}</span>
-                      </button>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="pagination-btn"
+                          onClick={() => {
+                            setDeleteTarget(null);
+                            setResetTarget({ id: u.id || u._id, name: u.name, email: u.email });
+                            setResetPasswordVal("");
+                          }}
+                        >
+                          <AppIcon name="fa-solid fa-key" size={13} />
+                          <span>{ar ? "تغيير كلمة المرور" : "Reset Password"}</span>
+                        </button>
+                        {String(u.id || u._id) !== String(user?.id || user?._id) && (
+                          <button
+                            type="button"
+                            className="pagination-btn"
+                            style={{ color: "#dc2626", borderColor: "#fecaca" }}
+                            onClick={() => {
+                              setResetTarget(null);
+                              setDeleteTarget({ id: u.id || u._id, name: u.name, email: u.email });
+                            }}
+                          >
+                            <AppIcon name="fa-solid fa-trash" size={13} />
+                            <span>{ar ? "حذف" : "Delete"}</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
