@@ -1,7 +1,8 @@
 export const ROLE_LABELS = {
   admin: { ar: "مدير النظام", en: "System Admin" },
-  manager: { ar: "الحسابات", en: "Accounting" },
-  cashier: { ar: "الكاشير", en: "Cashier" },
+  manager: { ar: "مدير", en: "Manager" },
+  accountant: { ar: "محاسب", en: "Accountant" },
+  cashier: { ar: "كاشير", en: "Cashier" },
   staff: { ar: "موظف", en: "Staff" },
   customer: { ar: "عميل", en: "Customer" },
 };
@@ -25,6 +26,19 @@ const FALLBACK_ROLE_PERMISSIONS = {
     "assets.*",
     "projects.*",
     "crm.view",
+  ],
+  accountant: [
+    "org.companies.view",
+    "org.branches.view",
+    "accounting.*",
+    "treasury.*",
+    "expenses.*",
+    "sales.view",
+    "sales.eta.submit",
+    "customers.view",
+    "returns.view",
+    "purchases.view",
+    "assets.view",
   ],
   cashier: [
     "pos.use",

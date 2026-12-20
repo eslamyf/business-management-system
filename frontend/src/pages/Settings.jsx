@@ -64,12 +64,7 @@ export default function Settings() {
       );
       return;
     }
-    const mappedRole =
-      newAccount.role === "accountant"
-        ? "manager"
-        : newAccount.role === "company"
-          ? "customer"
-          : newAccount.role;
+    const mappedRole = newAccount.role === "company" ? "customer" : newAccount.role;
 
     setCreatingAccount(true);
     try {
@@ -79,22 +74,6 @@ export default function Settings() {
         password: newAccount.password,
         companyName: isCompanyType ? newAccount.companyName.trim() : "",
         role: mappedRole,
-        ...(newAccount.role === "accountant"
-          ? {
-              customPermissions: [
-                "accounting.coa.view",
-                "accounting.journals.view",
-                "accounting.journals.create",
-                "accounting.journals.post",
-                "accounting.reports.view",
-                "treasury.vouchers.view",
-                "treasury.vouchers.create",
-                "treasury.vouchers.post",
-                "expenses.view",
-                "expenses.manage",
-              ],
-            }
-          : {}),
       });
       setNewAccount({ name: "", email: "", password: "", companyName: "", role: "customer" });
       showToast(ar ? "تم إنشاء الحساب بنجاح" : "Account created successfully", "success");

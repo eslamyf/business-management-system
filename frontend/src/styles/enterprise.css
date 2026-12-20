@@ -108,6 +108,24 @@ table th,
   gap: 10px;
 }
 
+@media (min-width: 993px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 0;
+    width: 256px;
+    height: 100vh;
+    z-index: 120;
+  }
+
+  .main-area {
+    margin-inline-start: 256px;
+    width: calc(100% - 256px);
+    min-width: 0;
+  }
+}
+
 .sidebar .sidebar-menu {
   flex: 1 1 auto;
   min-height: 0;
