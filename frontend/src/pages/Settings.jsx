@@ -56,14 +56,45 @@ export default function Settings() {
 
   async function handleCreateAccount(e) {
     e.preventDefault();
+    const isCompanyType = newAccount.role === "company";
+    if (isCompanyType && !newAccount.companyName.trim()) {
+      showToast(
+        ar ? "يرجى إدخال اسم الشركة لهذا الحساب." : "Please enter the company name.",
+        "error"
+      );
+      return;
+    }
+    const mappedRole =
+      newAccount.role === "accountant"
+        ? "manager"
+        : newAccount.role === "company"
+          ? "customer"
+          : newAccount.role;
+
     setCreatingAccount(true);
     try {
       await api.post("/org/users", {
         name: newAccount.name.trim(),
         email: newAccount.email.trim(),
         password: newAccount.password,
-        companyName: newAccount.companyName.trim(),
-        role: newAccount.role,
+        companyName: isCompanyType ? newAccount.companyName.trim() : "",
+        role: mappedRole,
+        ...(newAccount.role === "accountant"
+          ? {
+              customPermissions: [
+                "accounting.coa.view",
+                "accounting.journals.view",
+                "accounting.journals.create",
+                "accounting.journals.post",
+                "accounting.reports.view",
+                "treasury.vouchers.view",
+                "treasury.vouchers.create",
+                "treasury.vouchers.post",
+                "expenses.view",
+                "expenses.manage",
+              ],
+            }
+          : {}),
       });
       setNewAccount({ name: "", email: "", password: "", companyName: "", role: "customer" });
       showToast(ar ? "تم إنشاء الحساب بنجاح" : "Account created successfully", "success");
@@ -421,27 +452,32 @@ export default function Settings() {
             </div>
 
             <div className="customer-form-group" style={{ margin: 0 }}>
-              <label>{ar ? "اسم الشركة (اختياري)" : "Company Name (optional)"}</label>
-              <input
-                value={newAccount.companyName}
-                onChange={(e) => setNewAccount((p) => ({ ...p, companyName: e.target.value }))}
-                placeholder={ar ? "اسم الشركة أو المحل" : "Company name"}
-              />
-            </div>
-
-            <div className="customer-form-group" style={{ margin: 0 }}>
-              <label>{ar ? "نوع الحساب" : "Role"}</label>
+              <label>{ar ? "نوع الحساب" : "Account Type"}</label>
               <select
                 value={newAccount.role}
                 onChange={(e) => setNewAccount((p) => ({ ...p, role: e.target.value }))}
               >
-                <option value="customer">{ar ? "عميل بوابة خارجية" : "Customer"}</option>
+                <option value="customer">{ar ? "عميل (فرد)" : "Customer (Individual)"}</option>
+                <option value="company">{ar ? "حساب شركة" : "Company Account"}</option>
                 <option value="staff">{ar ? "موظف" : "Staff"}</option>
                 <option value="cashier">{ar ? "كاشير" : "Cashier"}</option>
-                <option value="manager">{ar ? "محاسب / مدير" : "Manager"}</option>
-                <option value="admin">{ar ? "مدير النظام" : "Admin"}</option>
+                <option value="accountant">{ar ? "محاسب" : "Accountant"}</option>
+                <option value="manager">{ar ? "مدير" : "Manager"}</option>
+                <option value="admin">{ar ? "مدير النظام (أدمن)" : "Admin"}</option>
               </select>
             </div>
+
+            {newAccount.role === "company" && (
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "اسم الشركة *" : "Company Name *"}</label>
+                <input
+                  value={newAccount.companyName}
+                  onChange={(e) => setNewAccount((p) => ({ ...p, companyName: e.target.value }))}
+                  placeholder={ar ? "مثال: شركة النور للتجارة" : "e.g. Al-Noor Trading"}
+                  required
+                />
+              </div>
+            )}
 
             <button type="submit" className="primary-btn" disabled={creatingAccount}>
               <AppIcon name="fa-solid fa-user-plus" size={15} />
