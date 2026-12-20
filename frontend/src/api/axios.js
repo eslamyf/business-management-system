@@ -19,8 +19,81 @@ const API = axios.create({
   },
 });
 
+// Pure in-memory GET deduplication & short-TTL cache (zero browser storage used)
+const GET_CACHE_TTL_MS = 30_000;
+const getResponseCache = new Map();
+const inflightGetRequests = new Map();
+
+const NO_CACHE_PATHS = ["/auth/session", "/auth/me", "/auth/login", "/auth/register", "/auth/logout"];
+
+export function clearApiCache() {
+  getResponseCache.clear();
+  inflightGetRequests.clear();
+}
+
+function shouldCacheGet(url = "", config = {}) {
+  if (config.skipCache) return false;
+  if (config.responseType && config.responseType !== "json") return false;
+  return !NO_CACHE_PATHS.some((path) => url.includes(path));
+}
+
+function buildCacheKey(url = "", config = {}) {
+  const params = config.params;
+  if (!params) return url;
+  const keys = Object.keys(params).sort();
+  if (!keys.length) return url;
+  const qs = keys
+    .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== "")
+    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(params[k]))}`)
+    .join("&");
+  return qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url;
+}
+
+const rawGet = API.get.bind(API);
+
+API.get = function cachedGet(url, config = {}) {
+  if (!shouldCacheGet(url, config)) {
+    return rawGet(url, config);
+  }
+
+  const key = buildCacheKey(url, config);
+  const now = Date.now();
+  const cached = getResponseCache.get(key);
+
+  if (cached && now - cached.timestamp < GET_CACHE_TTL_MS) {
+    return Promise.resolve(cached.response);
+  }
+
+  if (inflightGetRequests.has(key)) {
+    return inflightGetRequests.get(key);
+  }
+
+  const requestPromise = rawGet(url, config)
+    .then((response) => {
+      getResponseCache.set(key, { response, timestamp: Date.now() });
+      // Bound cache size cleanly
+      if (getResponseCache.size > 100) {
+        const oldestKey = getResponseCache.keys().next().value;
+        if (oldestKey) getResponseCache.delete(oldestKey);
+      }
+      return response;
+    })
+    .finally(() => {
+      inflightGetRequests.delete(key);
+    });
+
+  inflightGetRequests.set(key, requestPromise);
+  return requestPromise;
+};
+
 API.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config?.method || "get").toLowerCase();
+    if (method !== "get" && method !== "head" && method !== "options") {
+      clearApiCache();
+    }
+    return response;
+  },
   (error) => {
     const status = error.response?.status;
     const isAuthEndpoint =
@@ -29,6 +102,7 @@ API.interceptors.response.use(
       error.config?.url?.includes("/auth/me");
 
     if (status === 401 && !isAuthEndpoint) {
+      clearApiCache();
       window.dispatchEvent(new Event("nexora:unauthorized"));
     }
 
