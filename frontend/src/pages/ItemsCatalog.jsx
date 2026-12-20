@@ -29,10 +29,7 @@ const UNIT_OPTIONS = [
   { code: "EA", ar: "قطعة", en: "Piece (EA)" },
   { code: "KG", ar: "كيلوجرام", en: "Kilogram (KG)" },
   { code: "LTR", ar: "لتر", en: "Liter (LTR)" },
-  { code: "MTR", ar: "متر", en: "Meter (MTR)" },
   { code: "BX", ar: "صندوق / كرتونة", en: "Box (BX)" },
-  { code: "HR", ar: "ساعة", en: "Hour (HR)" },
-  { code: "MON", ar: "شهر", en: "Month (MON)" },
   { code: "SRV", ar: "خدمة", en: "Service (SRV)" },
 ];
 
@@ -463,12 +460,35 @@ export default function ItemsCatalog() {
 
       {/* Add / Edit Item Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => !submitting && setShowModal(false)}>
+        <div
+          className="modal-overlay"
+          onClick={() => !submitting && setShowModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 500,
+            background: "rgba(15, 23, 42, 0.55)",
+            backdropFilter: "blur(3px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
           <form
             className="modal-card"
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 680, width: "95%", maxHeight: "90vh", overflowY: "auto" }}
+            style={{
+              maxWidth: 680,
+              width: "100%",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              background: "#ffffff",
+              borderRadius: 16,
+              padding: 24,
+              boxShadow: "0 20px 50px rgba(15, 23, 42, 0.25)",
+            }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <h3 style={{ margin: 0 }}>
