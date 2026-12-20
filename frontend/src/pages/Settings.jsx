@@ -64,7 +64,7 @@ export default function Settings() {
       );
       return;
     }
-    const mappedRole = newAccount.role === "company" ? "customer" : newAccount.role;
+    const mappedRole = newAccount.role;
 
     setCreatingAccount(true);
     try {

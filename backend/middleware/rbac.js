@@ -152,6 +152,14 @@ const LEGACY_ROLE_PERMISSIONS = {
     "inventory.view",
     "crm.view",
   ],
+  company: [
+    "portal.view",
+    "portal.orders.create",
+    "portal.returns.create",
+    "sales.view",
+    "customers.view",
+    "inventory.view",
+  ],
   customer: [
     "portal.view",
     "portal.orders.create",

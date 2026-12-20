@@ -542,10 +542,12 @@ export default function MasterData() {
                 onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
               >
                 <option value="customer">{ar ? "عميل (بوابة العميل فقط)" : "Customer (Portal Only)"}</option>
-                <option value="cashier">{ar ? "الكاشير (POS والمبيعات)" : "Cashier"}</option>
-                <option value="staff">{ar ? "موظف / مستخدم" : "Staff"}</option>
-                <option value="manager">{ar ? "الحسابات" : "Accounting / Manager"}</option>
-                <option value="admin">{ar ? "الإدارة (مدير النظام)" : "System Admin"}</option>
+                <option value="company">{ar ? "حساب شركة (بصلاحيات مخصصة)" : "Company Account"}</option>
+                <option value="cashier">{ar ? "كاشير (POS والمبيعات)" : "Cashier"}</option>
+                <option value="staff">{ar ? "موظف" : "Staff"}</option>
+                <option value="accountant">{ar ? "محاسب" : "Accountant"}</option>
+                <option value="manager">{ar ? "مدير" : "Manager"}</option>
+                <option value="admin">{ar ? "مدير النظام (أدمن)" : "System Admin"}</option>
               </select>
             </label>
 

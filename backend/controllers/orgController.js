@@ -399,7 +399,7 @@ async function updateUser(req, res, next) {
     if (typeof req.body.companyName === "string") {
       user.companyName = req.body.companyName.trim();
     }
-    if (["admin", "manager", "accountant", "cashier", "staff", "customer"].includes(req.body.role)) {
+    if (["admin", "manager", "accountant", "company", "cashier", "staff", "customer"].includes(req.body.role)) {
       user.role = req.body.role;
     }
     if (req.body.roleId !== undefined) {
