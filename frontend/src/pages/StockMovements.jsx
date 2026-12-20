@@ -232,27 +232,148 @@ export default function StockMovements() {
       </div>
 
       {showAdjustment && (
-        <form className="panel" onSubmit={submitAdjustment} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 16 }}>
-          <label>{ar ? "نوع السند" : "Adjustment Type"}
-            <select value={adjustment.mode} onChange={(e) => setAdjustment((p) => ({ ...p, mode: e.target.value }))}>
-              <option value="IN">{ar ? "سند تسوية بالإضافة" : "Adjustment - Add"}</option>
-              <option value="OUT">{ar ? "سند تسوية بالخصم" : "Adjustment - Deduct"}</option>
-            </select>
-          </label>
-          <label>{ar ? "الصنف" : "Item"}
-            <select value={adjustment.productId} onChange={(e) => setAdjustment((p) => ({ ...p, productId: e.target.value }))} required>
-              <option value="">-</option>
-              {products.map((product, idx) => {
-                const pid = product.id || product._id || `prod-${idx}`;
-                return <option key={pid} value={product.id || product._id || ""}>{product.name}</option>;
-              })}
-            </select>
-          </label>
-          <label>{ar ? "الكمية" : "Quantity"}<input type="number" min="1" step="1" value={adjustment.quantity} onChange={(e) => setAdjustment((p) => ({ ...p, quantity: e.target.value }))} required /></label>
-          {adjustment.mode === "IN" && <label>{ar ? "تكلفة الوحدة" : "Unit Cost"}<input type="number" min="0" step="0.01" value={adjustment.unitCost} onChange={(e) => setAdjustment((p) => ({ ...p, unitCost: e.target.value }))} /></label>}
-          <label>{ar ? "السبب" : "Reason"}<input value={adjustment.reason} onChange={(e) => setAdjustment((p) => ({ ...p, reason: e.target.value }))} /></label>
-          <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>{ar ? "اعتماد" : "Post"}</button>
-          <button type="button" className="secondary-btn" style={{ alignSelf: "end" }} onClick={() => setShowAdjustment(false)}>{ar ? "إلغاء" : "Cancel"}</button>
+        <form
+          className="panel"
+          onSubmit={submitAdjustment}
+          style={{
+            marginBottom: 18,
+            padding: 20,
+            borderRadius: 14,
+            border: "1px solid #e2e8f0",
+            background: "#ffffff",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 14,
+              paddingBottom: 10,
+              borderBottom: "1px solid #f1f5f9",
+            }}
+          >
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16, color: "#0f172a" }}>
+                {ar ? "محضر جرد / سند تسوية مخزنية" : "Stock Count / Adjustment Voucher"}
+              </h3>
+              <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#64748b" }}>
+                {ar
+                  ? "أدخل بيانات الصنف والكمية لاعتماد التسوية وتحديث الرصيد والتكلفة."
+                  : "Enter item and quantity to post the adjustment and update stock balance."}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="pagination-btn"
+              onClick={() => setShowAdjustment(false)}
+              aria-label={ar ? "إغلاق" : "Close"}
+            >
+              <AppIcon name="fa-solid fa-xmark" size={15} />
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+              gap: 14,
+            }}
+          >
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "نوع السند" : "Adjustment Type"}</label>
+              <select
+                className="form-input"
+                value={adjustment.mode}
+                onChange={(e) => setAdjustment((p) => ({ ...p, mode: e.target.value }))}
+              >
+                <option value="IN">{ar ? "سند تسوية بالإضافة" : "Adjustment - Add"}</option>
+                <option value="OUT">{ar ? "سند تسوية بالخصم" : "Adjustment - Deduct"}</option>
+              </select>
+            </div>
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "الصنف" : "Item"}</label>
+              <select
+                className="form-input"
+                value={adjustment.productId}
+                onChange={(e) => setAdjustment((p) => ({ ...p, productId: e.target.value }))}
+                required
+              >
+                <option value="">{ar ? "اختر الصنف..." : "Select item..."}</option>
+                {products.map((product, idx) => {
+                  const pid = product.id || product._id || `prod-${idx}`;
+                  return (
+                    <option key={pid} value={product.id || product._id || ""}>
+                      {product.name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "الكمية" : "Quantity"}</label>
+              <input
+                type="number"
+                className="form-input"
+                min="1"
+                step="1"
+                placeholder="1"
+                value={adjustment.quantity}
+                onChange={(e) => setAdjustment((p) => ({ ...p, quantity: e.target.value }))}
+                required
+              />
+            </div>
+
+            {adjustment.mode === "IN" && (
+              <div className="customer-form-group" style={{ margin: 0 }}>
+                <label>{ar ? "تكلفة الوحدة" : "Unit Cost"}</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={adjustment.unitCost}
+                  onChange={(e) => setAdjustment((p) => ({ ...p, unitCost: e.target.value }))}
+                />
+              </div>
+            )}
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "السبب / ملاحظات" : "Reason / Notes"}</label>
+              <input
+                className="form-input"
+                placeholder={ar ? "مثال: جرد دوري أو تالف" : "e.g. Monthly count"}
+                value={adjustment.reason}
+                onChange={(e) => setAdjustment((p) => ({ ...p, reason: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 10,
+              marginTop: 16,
+              paddingTop: 12,
+              borderTop: "1px solid #f1f5f9",
+            }}
+          >
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => setShowAdjustment(false)}
+            >
+              {ar ? "إلغاء" : "Cancel"}
+            </button>
+            <button type="submit" className="primary-btn">
+              <AppIcon name="fa-solid fa-check" size={15} />
+              <span>{ar ? "اعتماد التسوية" : "Post Adjustment"}</span>
+            </button>
+          </div>
         </form>
       )}
 
