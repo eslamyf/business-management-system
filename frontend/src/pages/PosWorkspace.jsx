@@ -2,6 +2,7 @@ import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useAuth } from "../context/authContext";
+import { useData } from "../context/dataContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
@@ -9,6 +10,7 @@ import { formatLocalizedMoney } from "../utils/formatters";
 
 export default function PosWorkspace() {
   const { user } = useAuth();
+  const { products = [] } = useData();
   const { language } = useLanguage();
   const ar = language === "ar";
   const toast = useToast();
@@ -27,6 +29,13 @@ export default function PosWorkspace() {
   const [closingShift, setClosingShift] = useState(null);
   const [closingCash, setClosingCash] = useState("0");
   const [showOpenModal, setShowOpenModal] = useState(false);
+
+  // Live POS Selling state (active when cashier has an OPEN shift)
+  const [productSearch, setProductSearch] = useState("");
+  const [cart, setCart] = useState([]);
+  const [customerName, setCustomerName] = useState("");
+  const [paymentType, setPaymentType] = useState("CASH");
+  const [checkingOut, setCheckingOut] = useState(false);
 
   const [shiftForm, setShiftForm] = useState({
     name: ar ? "وردية الصباح" : "Morning Shift",
@@ -71,6 +80,99 @@ export default function PosWorkspace() {
     };
   }, [fetchPosData]);
 
+  const activeShift = useMemo(() => {
+    const myId = String(user?.id || user?._id || "");
+    return shifts.find(
+      (s) => s.status === "OPEN" && String(s.cashierId?._id || s.cashierId || "") === myId
+    ) || null;
+  }, [shifts, user]);
+
+  const filteredProducts = useMemo(() => {
+    const list = Array.isArray(products) ? products : [];
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (p) =>
+        String(p.name || "").toLowerCase().includes(q) ||
+        String(p.sku || "").toLowerCase().includes(q) ||
+        String(p.barcode || "").toLowerCase().includes(q) ||
+        String(p.category || "").toLowerCase().includes(q)
+    );
+  }, [products, productSearch]);
+
+  const cartTotal = useMemo(
+    () => cart.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0),
+    [cart]
+  );
+
+  function addToCart(product) {
+    const pid = String(product.id || product._id);
+    if (!pid) return;
+    setCart((prev) => {
+      const existing = prev.find((i) => i.productId === pid);
+      if (existing) {
+        return prev.map((i) =>
+          i.productId === pid ? { ...i, quantity: i.quantity + 1 } : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: pid,
+          description: product.name,
+          unitPrice: Number(product.price || 0),
+          quantity: 1,
+          taxRate: product.taxable === false ? 0 : Number(product.vatRate ?? 14),
+        },
+      ];
+    });
+  }
+
+  function updateCartQty(productId, delta) {
+    setCart((prev) =>
+      prev
+        .map((i) =>
+          i.productId === productId ? { ...i, quantity: i.quantity + delta } : i
+        )
+        .filter((i) => i.quantity > 0)
+    );
+  }
+
+  function removeFromCart(productId) {
+    setCart((prev) => prev.filter((i) => i.productId !== productId));
+  }
+
+  async function handleCheckout() {
+    if (!activeShift || cart.length === 0) return;
+    setCheckingOut(true);
+    try {
+      await api.post("/erp-sales/documents", {
+        documentType: "POS_RECEIPT",
+        source: "POS",
+        paymentType,
+        customerName: customerName.trim() || (ar ? "عميل نقدي" : "Walk-in Customer"),
+        shiftId: activeShift.id || activeShift._id,
+        lines: cart.map((item) => ({
+          productId: item.productId,
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          vatRate: item.taxRate,
+        })),
+      });
+      toast.success(
+        ar ? "تم إصدار إيصال البيع وإضافته للوردية بنجاح" : "POS receipt issued and linked to shift"
+      );
+      setCart([]);
+      setCustomerName("");
+      await reload();
+    } catch (err) {
+      toast.error(getLocalizedError(err, ar, "تعذر إتمام البيع.", "Failed to complete sale."));
+    } finally {
+      setCheckingOut(false);
+    }
+  }
+
   const openShift = async (e) => {
     e?.preventDefault();
     if (!isCashier) {
@@ -95,7 +197,7 @@ export default function PosWorkspace() {
         endTime: shiftForm.endTime,
         openingCash: Number(shiftForm.openingCash || 0),
       });
-      toast.success(ar ? "تم فتح الوردية بنجاح" : "Shift opened successfully");
+      toast.success(ar ? "تم فتح الوردية بنجاح — يمكنك البدء في البيع الآن" : "Shift opened — ready to sell");
       setShiftForm((p) => ({ ...p, openingCash: "" }));
       setShowOpenModal(false);
       await reload();
@@ -119,6 +221,7 @@ export default function PosWorkspace() {
       );
       setClosingShift(null);
       setClosingCash("0");
+      setCart([]);
       await reload();
     } catch (err) {
       toast.error(getLocalizedError(err, ar, "تعذر إغلاق الوردية.", "Failed to close shift."));
@@ -156,34 +259,36 @@ export default function PosWorkspace() {
           <h1>{ar ? "نقاط البيع والورديات (POS)" : "POS & Shifts"}</h1>
           <p>
             {ar
-              ? "إدارة الورديات بأوقات العمل، عهدة الكاشير، وتقارير المبيعات والمرتجعات لكل وردية."
-              : "Manage shifts with working hours, opening cash custody, and shift sales reports."}
+              ? "افتح الوردية للبدء في البيع المباشر من الأصناف وإصدار الإيصالات المرتبطة بالوردية."
+              : "Open a shift to start selling directly from the items grid with linked shift receipts."}
           </p>
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <button
-            type="button"
-            className="primary-btn"
-            disabled={!canOpenShift}
-            onClick={() => setShowOpenModal(true)}
-            title={
-              !isCashier
-                ? ar ? "متاح ليوزر الكاشير فقط" : "Cashier only"
-                : !isLinkedRep
-                  ? ar ? "يجب ربط الكاشير بمندوب أولاً" : "Link representative first"
-                  : ""
-            }
-          >
-            <AppIcon name="fa-solid fa-plus" size={15} />
-            <span>{ar ? "إضافة وردية" : "Add Shift"}</span>
-          </button>
+          {!activeShift && (
+            <button
+              type="button"
+              className="primary-btn"
+              disabled={!canOpenShift}
+              onClick={() => setShowOpenModal(true)}
+              title={
+                !isCashier
+                  ? ar ? "متاح ليوزر الكاشير فقط" : "Cashier only"
+                  : !isLinkedRep
+                    ? ar ? "يجب ربط الكاشير بمندوب أولاً" : "Link representative first"
+                    : ""
+              }
+            >
+              <AppIcon name="fa-solid fa-plus" size={15} />
+              <span>{ar ? "إضافة وردية" : "Add Shift"}</span>
+            </button>
+          )}
           <button
             type="button"
             className={tab === "pos" ? "primary-btn" : "pagination-btn"}
             onClick={() => setTab("pos")}
           >
-            {ar ? "الورديات (POS)" : "Shifts (POS)"}
+            {ar ? "نقطة البيع والورديات" : "POS & Shifts"}
           </button>
           <button
             type="button"
@@ -213,12 +318,242 @@ export default function PosWorkspace() {
           <AppIcon name="fa-solid fa-triangle-exclamation" size={15} />{" "}
           {!isCashier
             ? ar
-              ? "ملاحظة: يوزر الكاشير فقط هو القادر على فتح وردية جديدة (POS). حسابك الحالي للعرض والتقارير فقط."
-              : "Note: Only a cashier user can open a POS shift. Your current account is read-only here."
+              ? "ملاحظة: يوزر الكاشير فقط هو القادر على فتح وردية جديدة والبيع المباشر (POS). حسابك الحالي للعرض والتقارير فقط."
+              : "Note: Only a cashier user can open a POS shift and sell directly. Your current account is read-only here."
             : ar
               ? "تنبيه: يجب ربط حساب الكاشير بمندوب أولاً من شاشة المستخدمين والصلاحيات لتتمكن من فتح وردية."
               : "Warning: Your cashier account must be linked to a representative before opening a shift."}
         </div>
+      )}
+
+      {/* ACTIVE OPEN SHIFT → LIVE SELLING PANEL */}
+      {tab === "pos" && activeShift && (
+        <section
+          className="panel"
+          style={{
+            marginBottom: 18,
+            padding: 18,
+            borderRadius: 14,
+            border: "1px solid #bbf7d0",
+            background: "#f8fafc",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 10,
+              marginBottom: 14,
+              paddingBottom: 12,
+              borderBottom: "1px solid #e2e8f0",
+            }}
+          >
+            <div>
+              <span className="status-badge status-paid" style={{ marginInlineEnd: 8 }}>
+                {ar ? "وردية مفتوحة الآن" : "Shift Open"}
+              </span>
+              <strong>{activeShift.name}</strong>
+              <span style={{ color: "#64748b", fontSize: 13, marginInlineStart: 8 }}>
+                {activeShift.shiftDate}{" "}
+                {activeShift.startTime || activeShift.endTime
+                  ? `(${activeShift.startTime || "—"} – ${activeShift.endTime || "—"})`
+                  : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => {
+                setClosingShift(activeShift);
+                setClosingCash(String(activeShift.openingCash || 0));
+              }}
+            >
+              {ar ? "إغلاق الوردية" : "Close Shift"}
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1.6fr) minmax(280px, 1fr)",
+              gap: 16,
+              alignItems: "start",
+            }}
+          >
+            {/* Products Grid */}
+            <div>
+              <input
+                type="search"
+                className="form-input"
+                style={{ marginBottom: 12, background: "#fff" }}
+                placeholder={ar ? "ابحث عن صنف بالاسم أو الباركود..." : "Search item by name or barcode..."}
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+              />
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
+                  gap: 10,
+                  maxHeight: 420,
+                  overflowY: "auto",
+                  padding: 2,
+                }}
+              >
+                {filteredProducts.length > 0 ? (
+                  filteredProducts.map((product, idx) => {
+                    const pid = product.id || product._id || `pos-p-${idx}`;
+                    const isService = product.itemType === "service";
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => addToCart(product)}
+                        style={{
+                          textAlign: ar ? "right" : "left",
+                          padding: 12,
+                          borderRadius: 12,
+                          border: "1px solid #e2e8f0",
+                          background: "#ffffff",
+                          cursor: "pointer",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 6,
+                          boxShadow: "0 1px 2px rgba(15,23,42,0.04)",
+                        }}
+                      >
+                        <strong style={{ fontSize: 13.5, color: "#0f172a" }}>{product.name}</strong>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: "#2563eb" }}>
+                          {formatLocalizedMoney(product.price, ar, { minDecimals: 2 })}
+                        </span>
+                        <small style={{ fontSize: 11.5, color: "#64748b" }}>
+                          {isService
+                            ? ar ? "صنف خدمي" : "Service"
+                            : ar ? `المتاح: ${Number(product.stock || 0)}` : `Stock: ${Number(product.stock || 0)}`}
+                        </small>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: 24, color: "#64748b" }}>
+                    {ar ? "لا توجد أصناف مطابقة." : "No matching items."}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Live Cart */}
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: 12,
+                border: "1px solid #e2e8f0",
+                padding: 14,
+              }}
+            >
+              <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>
+                <AppIcon name="fa-solid fa-cart-shopping" size={15} />{" "}
+                {ar ? `سلة البيع (${cart.length})` : `Cart (${cart.length})`}
+              </h3>
+
+              {cart.length > 0 ? (
+                <div style={{ display: "grid", gap: 8, maxHeight: 240, overflowY: "auto", marginBottom: 12 }}>
+                  {cart.map((item) => (
+                    <div
+                      key={item.productId}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: 8,
+                        borderRadius: 8,
+                        background: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{item.description}</div>
+                        <small style={{ color: "#64748b" }}>
+                          {formatLocalizedMoney(item.unitPrice, ar, { minDecimals: 2 })} × {item.quantity}
+                        </small>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <button type="button" className="pagination-btn" style={{ padding: "2px 8px" }} onClick={() => updateCartQty(item.productId, -1)}>−</button>
+                        <strong style={{ minWidth: 20, textAlign: "center", fontSize: 13 }}>{item.quantity}</strong>
+                        <button type="button" className="pagination-btn" style={{ padding: "2px 8px" }} onClick={() => updateCartQty(item.productId, 1)}>+</button>
+                        <button
+                          type="button"
+                          className="pagination-btn"
+                          style={{ padding: "2px 6px", color: "#dc2626" }}
+                          onClick={() => removeFromCart(item.productId)}
+                        >
+                          <AppIcon name="fa-solid fa-xmark" size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ padding: 20, textAlign: "center", color: "#64748b", fontSize: 13 }}>
+                  {ar ? "اضغط على أي صنف لإضافته للسلة." : "Click any item to add it to cart."}
+                </div>
+              )}
+
+              <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+                <input
+                  className="form-input"
+                  placeholder={ar ? "اسم العميل (اختياري)" : "Customer name (optional)"}
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                />
+                <select
+                  className="form-input"
+                  value={paymentType}
+                  onChange={(e) => setPaymentType(e.target.value)}
+                >
+                  <option value="CASH">{ar ? "نقدي" : "Cash"}</option>
+                  <option value="VISA">{ar ? "فيزا / بطاقة" : "Visa / Card"}</option>
+                  <option value="INSTAPAY">InstaPay</option>
+                  <option value="BANK_TRANSFER">{ar ? "تحويل بنكي" : "Bank Transfer"}</option>
+                </select>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginTop: 12,
+                  paddingTop: 10,
+                  borderTop: "1px solid #e2e8f0",
+                  fontSize: 15,
+                }}
+              >
+                <span>{ar ? "الإجمالي:" : "Total:"}</span>
+                <strong>{formatLocalizedMoney(cartTotal, ar, { minDecimals: 2 })}</strong>
+              </div>
+
+              <button
+                type="button"
+                className="primary-btn"
+                style={{ width: "100%", marginTop: 10, justifyContent: "center" }}
+                disabled={cart.length === 0 || checkingOut}
+                onClick={handleCheckout}
+              >
+                <AppIcon name="fa-solid fa-check" size={15} />
+                <span>
+                  {checkingOut
+                    ? ar ? "جاري الإصدار..." : "Issuing..."
+                    : ar ? "إصدار الإيصال / إتمام البيع" : "Complete Sale"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Date Filter */}
@@ -336,7 +671,7 @@ export default function PosWorkspace() {
                   </div>
 
                   <div className="customer-form-group" style={{ margin: 0 }}>
-                    <label>{ar ? "الكاشير" : "Cashier"}</label>
+                    <label>{ar ? "اسم الكاشير" : "Cashier"}</label>
                     <input className="form-input" value={user?.name || ""} disabled />
                   </div>
                 </div>
