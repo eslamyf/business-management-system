@@ -1,11 +1,12 @@
 import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../api/axios";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
 import { getLocalizedError } from "../utils/errorMessages";
 import { formatLocalizedMoney } from "../utils/formatters";
+import { logFirstRenderAfterData } from "../utils/perfLogger";
 import ExportMenu from "../components/ExportMenu";
 
 const ACCOUNT_TYPE_LABELS = {
@@ -36,16 +37,21 @@ export default function GeneralLedger() {
 
   const [activeTab, setActiveTab] = useState("journals");
   const [loading, setLoading] = useState(true);
+  const [tabLoading, setTabLoading] = useState(false);
   const [orgData, setOrgData] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [journals, setJournals] = useState([]);
+  const [journalPage, setJournalPage] = useState(1);
+  const [journalPagination, setJournalPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
   const [trialBalance, setTrialBalance] = useState(null);
   const [fiscalYears, setFiscalYears] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [integrityReport, setIntegrityReport] = useState(null);
+  const loadedTabsRef = useRef(new Set(["journals", "coa"]));
 
-  // CoA search & create
+  // CoA search & create (debounced to avoid re-filtering on every keystroke)
   const [coaSearch, setCoaSearch] = useState("");
+  const [debouncedCoaSearch, setDebouncedCoaSearch] = useState("");
   const [coaTypeFilter, setCoaTypeFilter] = useState("");
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [newAcc, setNewAcc] = useState({
@@ -69,53 +75,87 @@ export default function GeneralLedger() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchAllData = useCallback(async () => {
-    const [orgRes, accRes, jvRes, tbRes, fyRes, auditRes] = await Promise.all([
+  // Debounce CoA search input
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedCoaSearch(coaSearch), 220);
+    return () => window.clearTimeout(timer);
+  }, [coaSearch]);
+
+  // Fast initial mount: load ONLY what the default Journals tab + header need (3 calls instead of 6)
+  const fetchCoreData = useCallback(async (page = 1) => {
+    const [orgRes, accRes, jvRes] = await Promise.all([
       api.get("/org/bootstrap"),
       api.get("/accounting/accounts"),
-      api.get("/accounting/journals?limit=50"),
-      api.get("/accounting/trial-balance"),
-      api.get("/accounting/fiscal-years"),
-      api.get("/org/audit-logs?limit=30"),
+      api.get(`/accounting/journals?page=${page}&limit=25`),
     ]);
     return {
       org: orgRes.data,
       accounts: accRes.data || [],
       journals: jvRes.data?.items || [],
-      trialBalance: tbRes.data,
-      fiscalYears: fyRes.data || [],
-      auditLogs: auditRes.data?.items || [],
+      pagination: jvRes.data?.pagination || { page, limit: 25, total: 0, totalPages: 1 },
     };
   }, []);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await fetchAllData();
-      setOrgData(data.org);
-      setAccounts(data.accounts);
-      setJournals(data.journals);
-      setTrialBalance(data.trialBalance);
-      setFiscalYears(data.fiscalYears);
-      setAuditLogs(data.auditLogs);
-    } catch (err) {
-      toast.error(getLocalizedError(err, isArabic));
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchAllData, isArabic, toast]);
+  const loadTabData = useCallback(
+    async (tab, force = false) => {
+      if (!force && loadedTabsRef.current.has(tab)) return;
+      if (tab !== "trial-balance" && tab !== "fiscal" && tab !== "audit") return;
+      setTabLoading(true);
+      try {
+        if (tab === "trial-balance") {
+          const res = await api.get("/accounting/trial-balance");
+          setTrialBalance(res.data);
+        } else if (tab === "fiscal") {
+          const res = await api.get("/accounting/fiscal-years");
+          setFiscalYears(res.data || []);
+        } else if (tab === "audit") {
+          const res = await api.get("/org/audit-logs?limit=30");
+          setAuditLogs(res.data?.items || []);
+        }
+        loadedTabsRef.current.add(tab);
+      } catch (err) {
+        toast.error(getLocalizedError(err, isArabic));
+      } finally {
+        setTabLoading(false);
+      }
+    },
+    [isArabic, toast]
+  );
 
-  useEffect(() => {
-    let active = true;
-    fetchAllData()
-      .then((data) => {
-        if (!active) return;
+  const loadAll = useCallback(
+    async (page = journalPage) => {
+      setLoading(true);
+      try {
+        const data = await fetchCoreData(page);
         setOrgData(data.org);
         setAccounts(data.accounts);
         setJournals(data.journals);
-        setTrialBalance(data.trialBalance);
-        setFiscalYears(data.fiscalYears);
-        setAuditLogs(data.auditLogs);
+        setJournalPagination(data.pagination);
+        // Clear secondary tab cache so next visit/current tab refreshes accurately
+        loadedTabsRef.current = new Set(["journals", "coa"]);
+        if (activeTab === "trial-balance" || activeTab === "fiscal" || activeTab === "audit") {
+          await loadTabData(activeTab, true);
+        }
+      } catch (err) {
+        toast.error(getLocalizedError(err, isArabic));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [activeTab, fetchCoreData, isArabic, journalPage, loadTabData, toast]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchCoreData(journalPage)
+      .then((data) => {
+        if (!active) return;
+        const readyAt = performance.now();
+        setOrgData(data.org);
+        setAccounts(data.accounts);
+        setJournals(data.journals);
+        setJournalPagination(data.pagination);
+        logFirstRenderAfterData("GeneralLedger", readyAt);
       })
       .catch((err) => {
         if (active) toast.error(getLocalizedError(err, isArabic));
@@ -126,7 +166,7 @@ export default function GeneralLedger() {
     return () => {
       active = false;
     };
-  }, [fetchAllData, isArabic, toast]);
+  }, [fetchCoreData, isArabic, journalPage, toast]);
 
   const postableAccounts = useMemo(
     () => accounts.filter((a) => a.isPostable && a.isActive),
@@ -139,7 +179,7 @@ export default function GeneralLedger() {
   );
 
   const filteredAccounts = useMemo(() => {
-    const q = coaSearch.trim().toLowerCase();
+    const q = debouncedCoaSearch.trim().toLowerCase();
     return accounts.filter((a) => {
       if (coaTypeFilter && a.type !== coaTypeFilter) return false;
       if (!q) return true;
@@ -149,7 +189,7 @@ export default function GeneralLedger() {
         (a.nameEn || "").toLowerCase().includes(q)
       );
     });
-  }, [accounts, coaSearch, coaTypeFilter]);
+  }, [accounts, debouncedCoaSearch, coaTypeFilter]);
 
   const journalTotals = useMemo(() => {
     let debit = 0;
@@ -409,7 +449,10 @@ export default function GeneralLedger() {
             key={tab.id}
             type="button"
             className={activeTab === tab.id ? "primary-btn" : "pagination-btn"}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              setActiveTab(tab.id);
+              loadTabData(tab.id);
+            }}
           >
             <AppIcon name={tab.icon} size={14} />{" "}
             {isArabic ? tab.ar : tab.en}
@@ -499,6 +542,43 @@ export default function GeneralLedger() {
               </tbody>
             </table>
           </div>
+
+          {journalPagination.totalPages > 1 && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+                marginTop: "14px",
+                flexWrap: "wrap",
+              }}
+            >
+              <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
+                {isArabic
+                  ? `صفحة ${journalPagination.page} من ${journalPagination.totalPages} — إجمالي ${journalPagination.total} قيد`
+                  : `Page ${journalPagination.page} of ${journalPagination.totalPages} — ${journalPagination.total} total`}
+              </span>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button
+                  type="button"
+                  className="pagination-btn"
+                  disabled={journalPage <= 1}
+                  onClick={() => setJournalPage((p) => Math.max(1, p - 1))}
+                >
+                  {isArabic ? "السابق" : "Previous"}
+                </button>
+                <button
+                  type="button"
+                  className="pagination-btn"
+                  disabled={journalPage >= journalPagination.totalPages}
+                  onClick={() => setJournalPage((p) => Math.min(journalPagination.totalPages, p + 1))}
+                >
+                  {isArabic ? "التالي" : "Next"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -631,7 +711,12 @@ export default function GeneralLedger() {
       )}
 
       {/* TAB 4: FISCAL YEARS & PERIODS */}
-      {activeTab === "fiscal" && (
+      {activeTab === "fiscal" && tabLoading && fiscalYears.length === 0 && (
+        <div className="card" style={{ padding: "16px" }}>
+          <PageSkeleton variant="section" label={isArabic ? "جاري تحميل الفترات المالية..." : "Loading fiscal periods..."} />
+        </div>
+      )}
+      {activeTab === "fiscal" && (!tabLoading || fiscalYears.length > 0) && (
         <div className="card" style={{ padding: "16px" }}>
           {fiscalYears.map((fy) => (
             <div key={fy.id} style={{ marginBottom: "20px" }}>

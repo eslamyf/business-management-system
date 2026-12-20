@@ -9,6 +9,7 @@ const { ensureErpFoundation } = require("../seed/erpSeed");
 const { logAudit } = require("../services/auditService");
 const postingService = require("../services/postingService");
 const { tafqeetEGP, tafqeetEGPEn } = require("../utils/tafqeet");
+const { serializeDecimals } = require("../utils/serverTiming");
 
 async function resolveBranchId(req, companyId) {
   const requested = req.query.branchId || req.body?.branchId || req.headers["x-branch-id"];
@@ -35,7 +36,15 @@ async function listAccounts(req, res, next) {
       filter.$or = [{ code: rx }, { nameAr: rx }, { nameEn: rx }];
     }
 
-    const accounts = await Account.find(filter).sort({ code: 1 });
+    const runDb = (fn) =>
+      req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB CoA") : fn();
+    const rawAccounts = await runDb(() =>
+      Account.find(filter)
+        .select("code nameAr nameEn type normalBalance parentId parentCode level isPostable isActive currency subledgerType isSystem")
+        .sort({ code: 1 })
+        .lean()
+    );
+    const accounts = rawAccounts.map((a) => ({ ...a, id: String(a._id) }));
     res.json(accounts);
   } catch (error) {
     next(error);
@@ -158,7 +167,15 @@ async function updateAccount(req, res, next) {
 async function listFiscalYears(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
-    const years = await FiscalYear.find({ companyId }).sort({ startDate: -1 });
+    const runDb = (fn) =>
+      req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB FiscalYears") : fn();
+    const rawYears = await runDb(() =>
+      FiscalYear.find({ companyId })
+        .select("code nameAr nameEn startDate endDate status periods")
+        .sort({ startDate: -1 })
+        .lean()
+    );
+    const years = rawYears.map((y) => ({ ...y, id: String(y._id) }));
     res.json(years);
   } catch (error) {
     next(error);
@@ -333,13 +350,22 @@ async function listJournals(req, res, next) {
       filter.$or = [{ entryNumber: rx }, { description: rx }, { referenceNumber: rx }];
     }
 
-    const [items, total] = await Promise.all([
-      JournalEntry.find(filter)
-        .sort({ entryDate: -1, createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit),
-      JournalEntry.countDocuments(filter),
-    ]);
+    const runDb = (fn) =>
+      req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB Journals") : fn();
+    const [rawItems, total] = await runDb(() =>
+      Promise.all([
+        JournalEntry.find(filter)
+          .select(
+            "entryNumber entryDate entryType status description currency exchangeRate totalDebit totalCredit totalDebitBase totalCreditBase referenceType referenceNumber lines.accountCode lines.accountNameAr lines.debit lines.credit lines.debitBase lines.creditBase createdAt"
+          )
+          .sort({ entryDate: -1, createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        JournalEntry.countDocuments(filter),
+      ])
+    );
+    const items = rawItems.map(serializeDecimals);
 
     res.json({
       items,
@@ -422,12 +448,16 @@ async function reverseJournalHandler(req, res, next) {
 async function getTrialBalanceHandler(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
-    const result = await postingService.getTrialBalance({
-      companyId,
-      branchId: req.query.branchId || null,
-      fromDate: req.query.fromDate || null,
-      toDate: req.query.toDate || null,
-    });
+    const runDb = (fn) =>
+      req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB TrialBalance") : fn();
+    const result = await runDb(() =>
+      postingService.getTrialBalance({
+        companyId,
+        branchId: req.query.branchId || null,
+        fromDate: req.query.fromDate || null,
+        toDate: req.query.toDate || null,
+      })
+    );
     res.json(result);
   } catch (error) {
     next(error);

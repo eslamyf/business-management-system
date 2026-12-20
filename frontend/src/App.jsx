@@ -63,23 +63,30 @@ function DashboardLayout() {
 
   useEscapeKey(sidebarOpen, handleCloseSidebar);
 
-  // Prefetch core navigation chunks during idle time to eliminate route transition waterfall
+  // Prefetch core navigation chunks during idle time after initial load settles (skips active route)
   useEffect(() => {
+    const currentPath = location.pathname;
+    const routes = [
+      ["/dashboard", () => import("./pages/Dashboard")],
+      ["/sales-erp", () => import("./pages/SalesErp")],
+      ["/general-ledger", () => import("./pages/GeneralLedger")],
+      ["/treasury", () => import("./pages/Treasury")],
+      ["/purchasing-erp", () => import("./pages/PurchasingErp")],
+      ["/reports", () => import("./pages/FinancialReports")],
+      ["/pos-workspace", () => import("./pages/PosWorkspace")],
+    ];
     const prefetchCoreRoutes = () => {
-      import("./pages/Dashboard").catch(() => {});
-      import("./pages/SalesErp").catch(() => {});
-      import("./pages/GeneralLedger").catch(() => {});
-      import("./pages/Treasury").catch(() => {});
-      import("./pages/PurchasingErp").catch(() => {});
-      import("./pages/FinancialReports").catch(() => {});
-      import("./pages/PosWorkspace").catch(() => {});
+      for (const [path, loader] of routes) {
+        if (path !== currentPath) loader().catch(() => {});
+      }
     };
     if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(prefetchCoreRoutes, { timeout: 2500 });
+      const id = window.requestIdleCallback(prefetchCoreRoutes, { timeout: 5000 });
       return () => window.cancelIdleCallback(id);
     }
-    const timer = window.setTimeout(prefetchCoreRoutes, 1200);
+    const timer = window.setTimeout(prefetchCoreRoutes, 3000);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

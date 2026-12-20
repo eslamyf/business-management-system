@@ -7,6 +7,12 @@ const TRACKED_PATTERNS = [
   "/customer-portal/overview",
   "/erp/dashboard-kpis",
   "/erp-sales/documents",
+  "/accounting/accounts",
+  "/accounting/journals",
+  "/accounting/trial-balance",
+  "/accounting/fiscal-years",
+  "/org/bootstrap",
+  "/org/audit-logs",
 ];
 
 export function isTrackedPerfUrl(url = "") {

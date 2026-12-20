@@ -491,9 +491,29 @@ async function getTrialBalance({ companyId, branchId = null, fromDate = null, to
     if (toDate) match.entryDate.$lte = new Date(toDate);
   }
 
-  const [accounts, journals] = await Promise.all([
-    Account.find({ companyId, isPostable: true }).sort({ code: 1 }).lean(),
-    JournalEntry.find(match).lean(),
+  const [accounts, aggregatedLines] = await Promise.all([
+    Account.find({ companyId, isPostable: true })
+      .select("code nameAr nameEn type normalBalance")
+      .sort({ code: 1 })
+      .lean(),
+    JournalEntry.aggregate([
+      { $match: match },
+      { $unwind: "$lines" },
+      {
+        $group: {
+          _id: "$lines.accountId",
+          accountCode: { $first: "$lines.accountCode" },
+          accountNameAr: { $first: "$lines.accountNameAr" },
+          accountNameEn: { $first: "$lines.accountNameEn" },
+          debitBase: {
+            $sum: { $toDecimal: { $ifNull: ["$lines.debitBase", "$lines.debit"] } },
+          },
+          creditBase: {
+            $sum: { $toDecimal: { $ifNull: ["$lines.creditBase", "$lines.credit"] } },
+          },
+        },
+      },
+    ]),
   ]);
 
   const totalsByAccount = new Map();
@@ -510,26 +530,24 @@ async function getTrialBalance({ companyId, branchId = null, fromDate = null, to
     });
   }
 
-  for (const jv of journals) {
-    for (const line of jv.lines || []) {
-      const key = String(line.accountId);
-      let row = totalsByAccount.get(key);
-      if (!row) {
-        row = {
-          accountId: key,
-          code: line.accountCode,
-          nameAr: line.accountNameAr,
-          nameEn: line.accountNameEn || "",
-          type: "ASSET",
-          normalBalance: "DEBIT",
-          debitUnits: 0n,
-          creditUnits: 0n,
-        };
-        totalsByAccount.set(key, row);
-      }
-      row.debitUnits += toMinorUnits(line.debitBase ?? line.debit ?? 0, 2);
-      row.creditUnits += toMinorUnits(line.creditBase ?? line.credit ?? 0, 2);
+  for (const agg of aggregatedLines) {
+    const key = String(agg._id);
+    let row = totalsByAccount.get(key);
+    if (!row) {
+      row = {
+        accountId: key,
+        code: agg.accountCode,
+        nameAr: agg.accountNameAr,
+        nameEn: agg.accountNameEn || "",
+        type: "ASSET",
+        normalBalance: "DEBIT",
+        debitUnits: 0n,
+        creditUnits: 0n,
+      };
+      totalsByAccount.set(key, row);
     }
+    row.debitUnits += toMinorUnits(agg.debitBase?.toString?.() ?? agg.debitBase ?? 0, 2);
+    row.creditUnits += toMinorUnits(agg.creditBase?.toString?.() ?? agg.creditBase ?? 0, 2);
   }
 
   let grandDebitUnits = 0n;
