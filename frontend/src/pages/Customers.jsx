@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useMemo, useState } from "react";
 import Pagination from "../components/Pagination";
@@ -491,10 +492,10 @@ export default function Customers() {
                 {ar ? "سجل فواتير العميل" : "Customer Invoices History"}
               </h4>
               {loadingDetails ? (
-                <p className="details-muted">
-                  <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />{" "}
-                  {ar ? "جاري تحميل الفواتير..." : "Loading invoices..."}
-                </p>
+                <PageSkeleton
+                  variant="section"
+                  label={ar ? "جاري تحميل الفواتير..." : "Loading invoices..."}
+                />
               ) : viewingCustomer.recentSales?.length > 0 ? (
                 <div className="transactions-table-wrap customer-details-table-wrap">
                   <table className="transactions-table customer-details-table">

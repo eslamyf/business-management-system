@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
@@ -305,12 +306,7 @@ export default function MasterData() {
   }
 
   if (loading) {
-    return (
-      <div className="fullpage-loader">
-        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-        <span>{ar ? "جاري التحميل..." : "Loading..."}</span>
-      </div>
-    );
+    return <PageSkeleton label={ar ? "جاري التحميل..." : "Loading..."} />;
   }
 
   return (

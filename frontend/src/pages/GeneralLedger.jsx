@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
@@ -304,10 +305,9 @@ export default function GeneralLedger() {
 
   if (loading) {
     return (
-      <div className="fullpage-loader" role="status">
-        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-        <span>{isArabic ? "جاري تحميل النواة المحاسبية..." : "Loading General Ledger..."}</span>
-      </div>
+      <PageSkeleton
+        label={isArabic ? "جاري تحميل النواة المحاسبية..." : "Loading General Ledger..."}
+      />
     );
   }
 

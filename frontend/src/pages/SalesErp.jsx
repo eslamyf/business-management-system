@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
@@ -258,10 +259,9 @@ export default function SalesErp() {
 
   if (loading) {
     return (
-      <div className="fullpage-loader" role="status">
-        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-        <span>{isArabic ? "جاري تحميل المبيعات الضريبية والمخازن..." : "Loading Tax Sales & Warehouses..."}</span>
-      </div>
+      <PageSkeleton
+        label={isArabic ? "جاري تحميل المبيعات الضريبية والمخازن..." : "Loading Tax Sales & Warehouses..."}
+      />
     );
   }
 

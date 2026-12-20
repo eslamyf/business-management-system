@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
@@ -104,10 +105,9 @@ export default function FinancialReports() {
 
   if (loading) {
     return (
-      <div className="fullpage-loader" role="status">
-        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-        <span>{isArabic ? "جاري تحميل التقارير المالية..." : "Loading Financial Reports..."}</span>
-      </div>
+      <PageSkeleton
+        label={isArabic ? "جاري تحميل التقارير المالية..." : "Loading Financial Reports..."}
+      />
     );
   }
 

@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -205,10 +206,10 @@ export default function CrmAndDesigner() {
       {/* TAB 1: EGYPTIAN ERP KPIs (Section 5.2) */}
       {activeTab === "kpis" && (
         kpisLoading && !kpis ? (
-          <div className="fullpage-loader" style={{ minHeight: "220px" }} role="status">
-            <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-            <span>{isArabic ? "جاري جلب مؤشرات ERP..." : "Loading ERP KPIs..."}</span>
-          </div>
+          <PageSkeleton
+            variant="section"
+            label={isArabic ? "جاري جلب مؤشرات ERP..." : "Loading ERP KPIs..."}
+          />
         ) : kpis ? (
           <div style={{ display: "grid", gap: "16px" }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "12px" }}>
@@ -259,10 +260,10 @@ export default function CrmAndDesigner() {
       {/* TAB 2: CRM PIPELINE */}
       {activeTab === "crm" && (
         leadsLoading && !leadsLoaded ? (
-          <div className="fullpage-loader" style={{ minHeight: "220px" }} role="status">
-            <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-            <span>{isArabic ? "جاري تحميل الفرص البيعية..." : "Loading CRM leads..."}</span>
-          </div>
+          <PageSkeleton
+            variant="section"
+            label={isArabic ? "جاري تحميل الفرص البيعية..." : "Loading CRM leads..."}
+          />
         ) : (
           <div style={{ display: "grid", gap: "16px" }}>
             <div className="card" style={{ padding: "16px" }}>
@@ -320,10 +321,10 @@ export default function CrmAndDesigner() {
       {/* TAB 3: DOCUMENT DESIGNER */}
       {activeTab === "designer" && (
         templatesLoading && !templatesLoaded ? (
-          <div className="fullpage-loader" style={{ minHeight: "220px" }} role="status">
-            <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-            <span>{isArabic ? "جاري تحميل قوالب الطباعة..." : "Loading templates..."}</span>
-          </div>
+          <PageSkeleton
+            variant="section"
+            label={isArabic ? "جاري تحميل قوالب الطباعة..." : "Loading templates..."}
+          />
         ) : (
           <div style={{ display: "grid", gap: "12px" }}>
             {templates.map((tpl) => (

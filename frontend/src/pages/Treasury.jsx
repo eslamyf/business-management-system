@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
@@ -322,10 +323,9 @@ export default function Treasury() {
 
   if (loading) {
     return (
-      <div className="fullpage-loader" role="status">
-        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-        <span>{isArabic ? "جاري تحميل الصندوق والبنوك..." : "Loading Treasury..."}</span>
-      </div>
+      <PageSkeleton
+        label={isArabic ? "جاري تحميل الصندوق والبنوك..." : "Loading Treasury..."}
+      />
     );
   }
 

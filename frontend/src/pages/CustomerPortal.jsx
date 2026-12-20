@@ -8,6 +8,7 @@ import ExportMenu from "../components/ExportMenu";
 import PrintPreviewModal from "../components/PrintPreviewModal";
 import { formatDisplayDate, formatLocalizedMoney } from "../utils/formatters";
 import { getLocalizedError } from "../utils/errorMessages";
+import PageSkeleton from "../components/PageSkeleton";
 import AppIcon from "../components/AppIcon";
 
 const VALID_TABS = ["overview", "shop", "invoices", "returns", "profile"];
@@ -377,10 +378,9 @@ export default function CustomerPortal() {
 
   if (loading) {
     return (
-      <div className="fullpage-loader" role="status">
-        <AppIcon name="fa-solid fa-spinner fa-spin" size={15} />
-        <span>{ar ? "جاري تحميل لوحة العميل..." : "Loading your portal..."}</span>
-      </div>
+      <PageSkeleton
+        label={ar ? "جاري تحميل لوحة العميل..." : "Loading your portal..."}
+      />
     );
   }
 

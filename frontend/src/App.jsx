@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useState } from "react";
+import { SkulletProvider } from "skullet/react";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Login from "./pages/Login";
@@ -6,6 +7,7 @@ import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedRoute from "./components/ProtectedRoute";
+import PageSkeleton from "./components/PageSkeleton";
 import { LanguageProvider } from "./LanguageContext";
 import { useLanguage } from "./context/languageContext";
 import { AuthProvider } from "./AuthContext";
@@ -44,12 +46,7 @@ const MasterData = lazyWithRetry(() => import("./pages/MasterData"));
 const PosWorkspace = lazyWithRetry(() => import("./pages/PosWorkspace"));
 
 function PageLoadingFallback({ isArabic }) {
-  return (
-    <div className="fullpage-loader" role="status" aria-live="polite">
-      <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
-      <span>{isArabic ? "جاري تحميل الصفحة..." : "Loading page..."}</span>
-    </div>
-  );
+  return <PageSkeleton label={isArabic ? "جاري تحميل الصفحة..." : "Loading page..."} />;
 }
 
 function DashboardLayout() {
@@ -162,20 +159,32 @@ function AppRoutes() {
   );
 }
 
+const SKULLET_THEME = {
+  light: {
+    base: "rgb(226 232 240 / 0.85)",
+    highlight: "rgb(255 255 255 / 0.78)",
+  },
+  animation: "shimmer",
+  speed: "fast",
+  radius: "8px",
+};
+
 export default function App() {
   return (
     <ErrorBoundary>
-      <LanguageProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <DataProvider>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </DataProvider>
-          </AuthProvider>
-        </ToastProvider>
-      </LanguageProvider>
+      <SkulletProvider mode="light" reveal="smart" theme={SKULLET_THEME}>
+        <LanguageProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <DataProvider>
+                <BrowserRouter>
+                  <AppRoutes />
+                </BrowserRouter>
+              </DataProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </LanguageProvider>
+      </SkulletProvider>
     </ErrorBoundary>
   );
 }
