@@ -5,6 +5,7 @@ import { useData } from "../context/dataContext";
 import ExportMenu from "../components/ExportMenu";
 import api from "../api/axios";
 import { useToast } from "../context/toastContext";
+import { getLocalizedError } from "../utils/errorMessages";
 
 function getAdjustmentDifference(movement) {
   return Number(movement.stockAfter || 0) - Number(movement.stockBefore || 0);
@@ -158,11 +159,20 @@ export default function StockMovements() {
 
   async function submitAdjustment(e) {
     e.preventDefault();
+    if (!adjustment.productId) {
+      toast.error(ar ? "يرجى اختيار الصنف أولاً." : "Please select an item first.");
+      return;
+    }
+    const qty = Number(adjustment.quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error(ar ? "يرجى إدخال كمية صحيحة أكبر من صفر." : "Please enter a valid positive quantity.");
+      return;
+    }
     try {
       await api.post("/erp-sales/stock-adjust", {
         mode: adjustment.mode,
         productId: adjustment.productId,
-        quantity: Number(adjustment.quantity),
+        quantity: qty,
         unitCost: Number(adjustment.unitCost || 0),
         reason: adjustment.reason,
       });
@@ -171,7 +181,9 @@ export default function StockMovements() {
       setAdjustment({ mode: "IN", productId: "", quantity: "", unitCost: "", reason: "" });
       window.location.reload();
     } catch (err) {
-      toast.error(err?.response?.data?.message || (ar ? "تعذر تنفيذ التسوية" : "Failed to adjust stock"));
+      toast.error(
+        getLocalizedError(err, ar, "تعذر تنفيذ التسوية.", "Failed to adjust stock.")
+      );
     }
   }
 
@@ -230,7 +242,10 @@ export default function StockMovements() {
           <label>{ar ? "الصنف" : "Item"}
             <select value={adjustment.productId} onChange={(e) => setAdjustment((p) => ({ ...p, productId: e.target.value }))} required>
               <option value="">-</option>
-              {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+              {products.map((product, idx) => {
+                const pid = product.id || product._id || `prod-${idx}`;
+                return <option key={pid} value={product.id || product._id || ""}>{product.name}</option>;
+              })}
             </select>
           </label>
           <label>{ar ? "الكمية" : "Quantity"}<input type="number" min="1" step="1" value={adjustment.quantity} onChange={(e) => setAdjustment((p) => ({ ...p, quantity: e.target.value }))} required /></label>
@@ -340,11 +355,14 @@ export default function StockMovements() {
               {ar ? "كل المنتجات" : "All Products"}
             </option>
 
-            {uniqueProducts.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name}
-              </option>
-            ))}
+            {uniqueProducts.map((product, idx) => {
+              const pid = product.id || product._id || `uprod-${idx}`;
+              return (
+                <option key={pid} value={product.id || product._id || ""}>
+                  {product.name}
+                </option>
+              );
+            })}
           </select>
 
           {[
