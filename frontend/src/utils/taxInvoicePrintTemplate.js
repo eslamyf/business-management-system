@@ -70,12 +70,12 @@ export function openTaxInvoicePrintWindow(doc, company = {}) {
 <body>
   <div class="header">
     <div>
-      <div class="brand-ar">${escapeHtml(company.nameAr || "NEXORA")}</div>
+      <div class="brand-ar">${escapeHtml(company.nameAr || "ميزان")}</div>
       <div>الرقم الضريبي: ${escapeHtml(company.taxRegistrationNumber || "—")} | سجل تجاري: ${escapeHtml(company.commercialRegister || "—")}</div>
       <div>${escapeHtml(company.phone || "")} ${company.email ? `· ${escapeHtml(company.email)}` : ""}</div>
     </div>
     <div dir="ltr" style="text-align:left;">
-      <div class="brand-en">${escapeHtml(company.nameEn || "NEXORA ERP")}</div>
+      <div class="brand-en">${escapeHtml(company.nameEn || "ميزان")}</div>
       <div>ETA E-Invoicing Ready</div>
       <div>Currency: ${escapeHtml(doc.currency || "EGP")}</div>
     </div>

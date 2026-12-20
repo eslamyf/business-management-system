@@ -169,7 +169,7 @@ export default function HrPayroll() {
               [isArabic ? "الوظيفة" : "Title"]: e.jobTitle,
               [isArabic ? "الأساسي" : "Basic"]: e.basicSalary,
             }))}
-            fileName="NEXORA-Employees"
+            fileName="ميزان-الموظفون"
             title={isArabic ? "كشف الموظفين والرواتب" : "HR & Employees Report"}
           />
           <button type="button" className="primary-btn" onClick={() => setShowEmpModal(true)}>

@@ -66,7 +66,7 @@ export async function exportStockMovementsToExcel({
 /**
  * Generic lazy Excel exporter with spreadsheet formula-injection sanitization.
  */
-export async function exportRowsToExcel(rows, fileName = "NEXORA-Report", options = {}) {
+export async function exportRowsToExcel(rows, fileName = "ميزان-تقرير", options = {}) {
   if (!Array.isArray(rows) || rows.length === 0) return;
   const { sheetName = "Report", isArabic = true } = options;
   const XLSX = await import("xlsx");
@@ -90,7 +90,7 @@ export async function exportRowsToExcel(rows, fileName = "NEXORA-Report", option
 /**
  * Exports rows as UTF-8 BOM CSV (so Arabic renders properly in Microsoft Excel).
  */
-export function exportRowsToCsv(rows, fileName = "NEXORA-Report") {
+export function exportRowsToCsv(rows, fileName = "ميزان-تقرير") {
   if (!Array.isArray(rows) || rows.length === 0) return;
   const headers = Object.keys(rows[0]);
   const escapeCsv = (val) => {
@@ -113,7 +113,7 @@ export function exportRowsToCsv(rows, fileName = "NEXORA-Report") {
 /**
  * Exports rows as formatted JSON file.
  */
-export function exportRowsToJson(rows, fileName = "NEXORA-Report") {
+export function exportRowsToJson(rows, fileName = "ميزان-تقرير") {
   if (!Array.isArray(rows) || rows.length === 0) return;
   const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -127,7 +127,7 @@ export function exportRowsToJson(rows, fileName = "NEXORA-Report") {
 /**
  * Opens a clean print/PDF table report for any array of rows.
  */
-export function printRowsAsPdf(rows, title = "NEXORA Report", isArabic = true) {
+export function printRowsAsPdf(rows, title = "ميزان", isArabic = true) {
   if (!Array.isArray(rows) || rows.length === 0) return;
   const headers = Object.keys(rows[0]);
   const thHtml = headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");

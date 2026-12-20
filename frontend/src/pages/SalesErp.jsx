@@ -280,7 +280,7 @@ export default function SalesErp() {
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <ExportMenu
             rows={exportDocRows}
-            fileName="NEXORA-Sales-Documents"
+            fileName="ميزان-المبيعات"
             title={isArabic ? "تقرير مستندات المبيعات الضريبية" : "Tax Sales Report"}
           />
           <button

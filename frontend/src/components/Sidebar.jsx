@@ -358,7 +358,7 @@ function Sidebar({ isOpen = false, onClose }) {
         <div className="sidebar-version">
           <span className="version-dot" aria-hidden="true" />
           <div className="sidebar-version-text">
-            <strong>{isCustomer ? (isArabic ? "بوابة عملاء ميزان" : "Mizan Customer Portal") : "NEXORA Egyptian ERP"}</strong>
+            <strong>{isCustomer ? (isArabic ? "بوابة عملاء ميزان" : "Mizan Customer Portal") : "ميزان"}</strong>
             <span>
               {isCustomer
                 ? isArabic

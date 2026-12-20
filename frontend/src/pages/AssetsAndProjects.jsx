@@ -215,7 +215,7 @@ export default function AssetsAndProjects() {
                     [isArabic ? "الصافي" : "Net"]: b.netReceivable,
                   }))
             }
-            fileName={`NEXORA-${activeTab}`}
+            fileName={`ميزان-${activeTab}`}
             title={isArabic ? "تقرير الأصول والمشاريع" : "Assets & Projects Report"}
           />
           <button type="button" className="pagination-btn" onClick={() => setShowAssetModal(true)}>+ {isArabic ? "أصل ثابت" : "New Asset"}</button>

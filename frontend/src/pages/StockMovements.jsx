@@ -576,7 +576,7 @@ export default function StockMovements() {
 
           <ExportMenu
             rows={exportRows}
-            fileName="NEXORA-Stock-Movements"
+            fileName="ميزان-حركات-المخزن"
             title={ar ? "سجل حركات المخزون" : "Stock Movements Report"}
           />
         </div>

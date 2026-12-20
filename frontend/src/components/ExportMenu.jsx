@@ -20,7 +20,7 @@ import {
 /**
  * Reusable Multi-Format Export Dropdown (Excel .xlsx, CSV UTF-8, JSON, Print/PDF).
  */
-export default function ExportMenu({ rows = [], fileName = "NEXORA-Report", title = "NEXORA Report" }) {
+export default function ExportMenu({ rows = [], fileName = "ميزان-تقرير", title = "ميزان" }) {
   const { language } = useLanguage();
   const { info } = useToast();
   const isArabic = language === "ar";

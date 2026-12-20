@@ -396,7 +396,7 @@ export default function GeneralLedger() {
                       [isArabic ? "الحالة" : "Status"]: j.status,
                     }))
             }
-            fileName={`NEXORA-GL-${activeTab}`}
+            fileName={`ميزان-GL-${activeTab}`}
             title={isArabic ? "تقرير المحاسبة العامة" : "General Ledger Report"}
           />
           <button type="button" className="pagination-btn" onClick={handleRunIntegrityCheck}>

@@ -79,14 +79,14 @@ export function openVoucherPrintWindow(voucher, company = {}) {
 <body>
   <div class="header">
     <div>
-      <div class="company-ar">${escapeHtml(company.nameAr || "NEXORA")}</div>
+      <div class="company-ar">${escapeHtml(company.nameAr || "ميزان")}</div>
       <div class="meta">
         الرقم الضريبي: ${escapeHtml(company.taxRegistrationNumber || "—")} | السجل التجاري: ${escapeHtml(company.commercialRegister || "—")}<br/>
         ${escapeHtml(company.phone || "")} ${company.email ? `· ${escapeHtml(company.email)}` : ""}
       </div>
     </div>
     <div style="text-align: left;" dir="ltr">
-      <div class="company-en">${escapeHtml(company.nameEn || "NEXORA ERP")}</div>
+      <div class="company-en">${escapeHtml(company.nameEn || "ميزان")}</div>
       <div class="meta">
         Tax ID: ${escapeHtml(company.taxRegistrationNumber || "—")}<br/>
         Currency: ${escapeHtml(voucher.currency || "EGP")}

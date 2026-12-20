@@ -346,7 +346,7 @@ export default function Treasury() {
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <ExportMenu
             rows={exportActiveRows}
-            fileName={`NEXORA-Treasury-${activeTab}`}
+            fileName={`ميزان-الخزينة-${activeTab}`}
             title={
               activeTab === "checks"
                 ? isArabic ? "كشف الشيكات والأوراق التجارية" : "Checks Report"

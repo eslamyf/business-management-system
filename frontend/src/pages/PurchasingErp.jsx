@@ -207,7 +207,7 @@ export default function PurchasingErp() {
               [isArabic ? "خصم وإضافة" : "WHT"]: d.whtTotal,
               [isArabic ? "الصافي" : "Net Payable"]: d.netPayableToSupplier,
             }))}
-            fileName="NEXORA-Purchasing"
+            fileName="ميزان-المشتريات"
             title={isArabic ? "تقرير المشتريات والموردين" : "Purchasing Report"}
           />
           <button type="button" className="pagination-btn" onClick={() => setShowSupplierModal(true)}>
