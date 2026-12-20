@@ -199,12 +199,13 @@ function Purchases() {
   useEscapeKey(showModal, closeModal);
 
   function openPreview(purchase) {
-    const product = products.find((p) => String(p.id) === String(purchase.productId));
+    const product = products.find((p) => String(p.id || p._id) === String(purchase.productId));
     const productName = purchase.productName || product?.name || purchase.description || "—";
     const qty = Number(purchase.quantity || 1);
     const price = Number(purchase.unitPrice || 0);
     const amount = Number(purchase.amount || qty * price);
-    const docNum = String(purchase.id).slice(-8).toUpperCase();
+    const rawNum = purchase.invoiceNumber || purchase.id || purchase._id || "0000";
+    const docNum = String(rawNum).slice(-8).toUpperCase();
 
     setPreviewDoc({
       kind: "purchase",

@@ -36,6 +36,34 @@ export default function PrintPreviewModal({ documentData, onClose }) {
   const ar = language === "ar";
 
   const [zoom, setZoom] = useState(100);
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const siteUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const safeNumber =
+    documentData?.number && !String(documentData.number).toUpperCase().includes("UNDEFINED") && String(documentData.number).toUpperCase() !== "NDEFINED"
+      ? String(documentData.number)
+      : "—";
+
+  useEffect(() => {
+    if (!documentData || !siteUrl) return undefined;
+    let active = true;
+    import("qrcode")
+      .then((QRCode) =>
+        QRCode.toDataURL(siteUrl, {
+          width: 120,
+          margin: 1,
+          color: { dark: "#0f172a", light: "#ffffff" },
+        })
+      )
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [documentData, siteUrl]);
 
   const companyAr = settings?.companyName || "شركة ميزان للأعمال";
   const companyEn = settings?.companyNameEn || "MIZAN BUSINESS EST.";
@@ -120,23 +148,38 @@ export default function PrintPreviewModal({ documentData, onClose }) {
       margin-bottom: 14px;
       font-size: 12.5px;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 22px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; margin-bottom: 18px; }
     th {
       background: #f1f4f6;
       border: 1px solid #dce3e8;
-      padding: 8px 10px;
+      padding: 6px 6px;
       font-weight: 800;
+      word-break: break-word;
     }
     td {
       border: 1px solid #e4e9ee;
-      padding: 8px 10px;
+      padding: 6px 6px;
       text-align: center;
+      word-break: break-word;
     }
     tfoot td {
       background: #f4f6f8;
       font-weight: 800;
-      font-size: 13.5px;
+      font-size: 12.5px;
     }
+    .qr-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 10px 12px;
+      border: 1px solid #e3e8ee;
+      border-radius: 6px;
+      background: #fafbfc;
+      font-size: 11px;
+    }
+    .qr-footer img { display: block; width: 78px; height: 78px; }
     .signs {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -165,7 +208,7 @@ export default function PrintPreviewModal({ documentData, onClose }) {
     </div>
     <div class="meta">
       <div><strong>${ar ? "التاريخ:" : "Date:"}</strong> ${escapeHtml(documentData.date)}</div>
-      <h2>${escapeHtml(docTitle)} ${ar ? "رقم:" : "#"} ${escapeHtml(documentData.number)}</h2>
+      <h2>${escapeHtml(docTitle)} ${ar ? "رقم:" : "#"} ${escapeHtml(safeNumber)}</h2>
       <div><strong>${ar ? "الحالة:" : "Status:"}</strong> ${escapeHtml(documentData.statusLabel)}</div>
     </div>
     <div class="party">
@@ -188,6 +231,17 @@ export default function PrintPreviewModal({ documentData, onClose }) {
       <div><strong>${ar ? "المستلم" : "Recipient"}</strong><span>—</span></div>
       <div><strong>${ar ? "المدير" : "General Manager"}</strong><span>—</span></div>
     </div>
+    ${
+      qrDataUrl
+        ? `<div class="qr-footer">
+      <div>
+        <strong>${ar ? "امسح الرمز لفتح الموقع الحالي" : "Scan to open current website"}</strong>
+        <div style="direction:ltr;text-align:${ar ? "right" : "left"};color:#475569;margin-top:2px;">${escapeHtml(siteUrl)}</div>
+      </div>
+      <img src="${qrDataUrl}" alt="QR" />
+    </div>`
+        : ""
+    }
   </div>
   <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
 </body>
@@ -209,7 +263,7 @@ export default function PrintPreviewModal({ documentData, onClose }) {
     win.document.open();
     win.document.write(html);
     win.document.close();
-  }, [documentData, ar, companyAr, companyEn, slogan, settings?.currency, user?.name, showToast]);
+  }, [documentData, ar, companyAr, companyEn, slogan, settings?.currency, user?.name, showToast, qrDataUrl, safeNumber, siteUrl]);
 
   const handleExportExcel = useCallback(async () => {
     if (!documentData) return;
@@ -368,10 +422,25 @@ export default function PrintPreviewModal({ documentData, onClose }) {
             </div>
 
             <div className="erp-sheet-doc-title">
-              {docTitle} {ar ? "رقم:" : "#"} {documentData.number}
+              {docTitle} {ar ? "رقم:" : "#"} {safeNumber}
             </div>
 
-            <div style={{ minWidth: "120px" }} />
+            {qrDataUrl ? (
+              <div style={{ textAlign: "center", minWidth: "90px" }}>
+                <img
+                  src={qrDataUrl}
+                  alt={ar ? "باركود الموقع الحالي" : "Current site QR code"}
+                  width="76"
+                  height="76"
+                  style={{ display: "block", margin: "0 auto", borderRadius: "4px", border: "1px solid #e2e8f0" }}
+                />
+                <div style={{ fontSize: "9px", color: "#64748b", marginTop: "2px", direction: "ltr" }}>
+                  {ar ? "امسح للموقع" : "Scan URL"}
+                </div>
+              </div>
+            ) : (
+              <div style={{ minWidth: "90px" }} />
+            )}
           </div>
 
           <div className="erp-sheet-party-row">
