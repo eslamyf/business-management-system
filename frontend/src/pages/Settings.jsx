@@ -1,5 +1,7 @@
 import AppIcon from "../components/AppIcon";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import api from "../api/axios";
 import { useAuth } from "../context/authContext";
 import { useData } from "../context/dataContext";
 import { useLanguage } from "../context/languageContext";
@@ -14,7 +16,82 @@ export default function Settings() {
   const { showToast } = useToast();
   const ar = language === "ar";
   const canEditCompany = hasUserPermission(user, "settings.company.manage");
+  const canManageUsers = hasUserPermission(user, "org.roles.manage");
   const roleLabel = ROLE_LABELS[user?.role]?.[ar ? "ar" : "en"] || user?.role || "";
+
+  const [managedUsers, setManagedUsers] = useState([]);
+  const [newAccount, setNewAccount] = useState({ name: "", email: "", password: "", role: "customer" });
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [resetPasswordVal, setResetPasswordVal] = useState("");
+  const [resettingPwd, setResettingPwd] = useState(false);
+
+  const loadManagedUsers = useCallback(async () => {
+    if (!canManageUsers) return;
+    try {
+      const { data } = await api.get("/org/users");
+      setManagedUsers(data?.users || []);
+    } catch {
+      // Non-blocking in settings
+    }
+  }, [canManageUsers]);
+
+  useEffect(() => {
+    if (!canManageUsers) return undefined;
+    let active = true;
+    api
+      .get("/org/users")
+      .then(({ data }) => {
+        if (active) setManagedUsers(data?.users || []);
+      })
+      .catch(() => {
+        // Non-blocking in settings
+      });
+    return () => {
+      active = false;
+    };
+  }, [canManageUsers]);
+
+  async function handleCreateAccount(e) {
+    e.preventDefault();
+    setCreatingAccount(true);
+    try {
+      await api.post("/org/users", {
+        name: newAccount.name.trim(),
+        email: newAccount.email.trim(),
+        password: newAccount.password,
+        role: newAccount.role,
+      });
+      setNewAccount({ name: "", email: "", password: "", role: "customer" });
+      showToast(ar ? "تم إنشاء الحساب بنجاح" : "Account created successfully", "success");
+      await loadManagedUsers();
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر إنشاء الحساب.", "Failed to create account."), "error");
+    } finally {
+      setCreatingAccount(false);
+    }
+  }
+
+  async function handleAdminResetPassword(e) {
+    e.preventDefault();
+    if (!resetTarget || resetPasswordVal.length < 6) return;
+    setResettingPwd(true);
+    try {
+      await api.put(`/org/users/${resetTarget.id}`, { password: resetPasswordVal });
+      showToast(
+        ar
+          ? `تم تغيير كلمة المرور لحساب ${resetTarget.name} بنجاح`
+          : `Password reset for ${resetTarget.name}`,
+        "success"
+      );
+      setResetTarget(null);
+      setResetPasswordVal("");
+    } catch (err) {
+      showToast(getLocalizedError(err, ar, "تعذر تغيير كلمة المرور.", "Failed to reset password."), "error");
+    } finally {
+      setResettingPwd(false);
+    }
+  }
 
   const [profileForm, setProfileForm] = useState({
     name: user?.name || "",
@@ -261,6 +338,175 @@ export default function Settings() {
           </section>
         )}
       </div>
+
+      {canManageUsers && (
+        <section className="panel" style={{ marginTop: 20 }}>
+          <div className="panel-heading" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <h3>{ar ? "إدارة الحسابات وإعادة تعيين كلمات المرور" : "Accounts & Password Recovery"}</h3>
+              <p>
+                {ar
+                  ? "أضف حساباً جديداً لأي موظف أو عميل بكلمة مرور مؤقتة، أو غيّر كلمة مرور أي مستخدم نسيها فوراً."
+                  : "Create employee/customer accounts with a temporary password or reset forgotten passwords immediately."}
+              </p>
+            </div>
+            <Link to="/master-data" className="pagination-btn" style={{ textDecoration: "none" }}>
+              <AppIcon name="fa-solid fa-sliders" size={14} />
+              <span>{ar ? "تخصيص المميزات والصلاحيات" : "Customize Features & Roles"}</span>
+            </Link>
+          </div>
+
+          <form
+            onSubmit={handleCreateAccount}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+              marginBottom: 18,
+              alignItems: "end",
+            }}
+          >
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "الاسم بالكامل" : "Full Name"}</label>
+              <input
+                value={newAccount.name}
+                onChange={(e) => setNewAccount((p) => ({ ...p, name: e.target.value }))}
+                placeholder={ar ? "اسم الموظف أو العميل" : "Name"}
+                required
+              />
+            </div>
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "البريد الإلكتروني" : "Email"}</label>
+              <input
+                type="email"
+                value={newAccount.email}
+                onChange={(e) => setNewAccount((p) => ({ ...p, email: e.target.value }))}
+                placeholder="name@company.com"
+                required
+              />
+            </div>
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "كلمة المرور المؤقتة" : "Temp Password"}</label>
+              <input
+                type="password"
+                minLength={6}
+                value={newAccount.password}
+                onChange={(e) => setNewAccount((p) => ({ ...p, password: e.target.value }))}
+                placeholder="6+ chars"
+                required
+              />
+            </div>
+
+            <div className="customer-form-group" style={{ margin: 0 }}>
+              <label>{ar ? "نوع الحساب" : "Role"}</label>
+              <select
+                value={newAccount.role}
+                onChange={(e) => setNewAccount((p) => ({ ...p, role: e.target.value }))}
+              >
+                <option value="customer">{ar ? "عميل بوابة خارجية" : "Customer"}</option>
+                <option value="staff">{ar ? "موظف" : "Staff"}</option>
+                <option value="cashier">{ar ? "كاشير" : "Cashier"}</option>
+                <option value="manager">{ar ? "محاسب / مدير" : "Manager"}</option>
+                <option value="admin">{ar ? "مدير النظام" : "Admin"}</option>
+              </select>
+            </div>
+
+            <button type="submit" className="primary-btn" disabled={creatingAccount}>
+              <AppIcon name="fa-solid fa-user-plus" size={15} />
+              <span>{creatingAccount ? (ar ? "جاري الإضافة..." : "Adding...") : ar ? "إضافة حساب" : "Add Account"}</span>
+            </button>
+          </form>
+
+          {resetTarget && (
+            <form
+              onSubmit={handleAdminResetPassword}
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 10,
+                alignItems: "center",
+                padding: 12,
+                marginBottom: 14,
+                borderRadius: 10,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+              }}
+            >
+              <strong style={{ fontSize: 13 }}>
+                {ar
+                  ? `تعيين كلمة مرور جديدة لـ ${resetTarget.name} (${resetTarget.email}):`
+                  : `New password for ${resetTarget.name}:`}
+              </strong>
+              <input
+                type="password"
+                minLength={6}
+                required
+                className="form-input"
+                style={{ maxWidth: 220, background: "#fff" }}
+                placeholder={ar ? "كلمة المرور الجديدة (6+ أحرف)" : "New password (6+ chars)"}
+                value={resetPasswordVal}
+                onChange={(e) => setResetPasswordVal(e.target.value)}
+              />
+              <button type="submit" className="primary-btn" disabled={resettingPwd || resetPasswordVal.length < 6}>
+                {resettingPwd ? (ar ? "جاري التحديث..." : "Saving...") : ar ? "تأكيد التغيير" : "Save Password"}
+              </button>
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() => {
+                  setResetTarget(null);
+                  setResetPasswordVal("");
+                }}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </button>
+            </form>
+          )}
+
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{ar ? "الاسم" : "Name"}</th>
+                  <th>{ar ? "البريد الإلكتروني" : "Email"}</th>
+                  <th>{ar ? "الدور" : "Role"}</th>
+                  <th>{ar ? "الحالة" : "Status"}</th>
+                  <th>{ar ? "إجراء" : "Action"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {managedUsers.map((u, idx) => (
+                  <tr key={u.id || u._id || `usr-${idx}`}>
+                    <td><strong>{u.name}</strong></td>
+                    <td>{u.email}</td>
+                    <td>{ROLE_LABELS[u.role]?.[ar ? "ar" : "en"] || u.role}</td>
+                    <td>
+                      <span className={`status-badge ${u.isActive ? "status-paid" : "status-pending"}`}>
+                        {u.isActive ? (ar ? "نشط" : "Active") : ar ? "موقوف" : "Disabled"}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="pagination-btn"
+                        onClick={() => {
+                          setResetTarget({ id: u.id || u._id, name: u.name, email: u.email });
+                          setResetPasswordVal("");
+                        }}
+                      >
+                        <AppIcon name="fa-solid fa-key" size={13} />
+                        <span>{ar ? "تغيير كلمة المرور" : "Reset Password"}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
