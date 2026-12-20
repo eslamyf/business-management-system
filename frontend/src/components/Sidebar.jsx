@@ -183,14 +183,18 @@ function Sidebar({ isOpen = false, onClose }) {
       .filter((group) => group.items.length > 0);
   }, [isArabic, isCustomer, user]);
 
-  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
+  const activeGroupId = useMemo(() => {
+    const found = menuGroups.find((g) => g.items.some((i) => location.pathname.startsWith(i.path)));
+    return found ? found.id : menuGroups[0]?.id || "overview";
+  }, [location.pathname, menuGroups]);
+
+  const [openGroupId, setOpenGroupId] = useState(null);
+  const currentOpenId = openGroupId ?? activeGroupId;
 
   const toggleGroup = (id) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+    setOpenGroupId((prev) => {
+      const effective = prev ?? activeGroupId;
+      return effective === id ? "" : id;
     });
   };
 
@@ -245,7 +249,7 @@ function Sidebar({ isOpen = false, onClose }) {
         ) : (
           menuGroups.map((group) => {
             const isOverview = group.id === "overview";
-            const isExpanded = isOverview || !collapsedGroups.has(group.id);
+            const isExpanded = isOverview || currentOpenId === group.id;
 
             return (
               <div className="sidebar-group sidebar-accordion-group" key={group.id}>
@@ -279,6 +283,7 @@ function Sidebar({ isOpen = false, onClose }) {
                         onMouseEnter={() => prefetchRouteData(item.path)}
                         onFocus={() => prefetchRouteData(item.path)}
                         onClick={() => {
+                          setOpenGroupId(group.id);
                           onClose?.();
                         }}
                         className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}

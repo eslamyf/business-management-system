@@ -344,14 +344,32 @@ function Navbar({ onToggleSidebar }) {
 
           <nav className="erp-breadcrumb-trail" aria-label="Breadcrumb">
             <Link to={homeRoute}>{isArabic ? "الرئيسية" : "Home"}</Link>
-            {currentMeta.groupAr && (
-              <>
-                <span>/</span>
-                <span>{isArabic ? currentMeta.groupAr : currentMeta.groupEn}</span>
-              </>
-            )}
+            {currentMeta.groupAr && (() => {
+              const g = currentMeta.groupAr;
+              const groupRoute =
+                currentMeta.groupPath ||
+                (g.includes("مشتريات")
+                  ? "/purchasing-erp"
+                  : g.includes("مبيعات") || g.includes("عملاء")
+                    ? "/sales-erp"
+                    : g.includes("مخزن")
+                      ? "/products"
+                      : g.includes("مالية") || g.includes("خزنة") || g.includes("محاسبة")
+                        ? "/general-ledger"
+                        : g.includes("موارد") || g.includes("أصول") || g.includes("مشاريع")
+                          ? "/hr-payroll"
+                          : g.includes("نظام")
+                            ? "/settings"
+                            : homeRoute);
+              return (
+                <>
+                  <span>/</span>
+                  <Link to={groupRoute}>{isArabic ? currentMeta.groupAr : currentMeta.groupEn}</Link>
+                </>
+              );
+            })()}
             <span>/</span>
-            <span>{isArabic ? currentMeta.ar : currentMeta.en}</span>
+            <Link to={location.pathname}>{isArabic ? currentMeta.ar : currentMeta.en}</Link>
           </nav>
         </div>
       </div>
