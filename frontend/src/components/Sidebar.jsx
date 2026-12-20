@@ -160,6 +160,7 @@ function Sidebar({ isOpen = false, onClose }) {
           { path: "/purchasing-erp", icon: "purchasingErp", label: isArabic ? "الموردون والاعتمادات" : "Suppliers & LCs" },
           { path: "/purchases", icon: "purchases", label: isArabic ? "المشتريات السريعة" : "Quick Purchases" },
           { path: "/products", icon: "products", label: isArabic ? "المنتجات" : "Products" },
+          { path: "/items-catalog", icon: "masterData", label: isArabic ? "بيانات الأصناف" : "Items Catalog" },
           { path: "/stock-movements", icon: "stock", label: isArabic ? "حركات المخزون" : "Stock Movements" },
           { path: "/stock-adjustments/in", icon: "products", label: isArabic ? "سندات التسوية بالإضافة" : "Stock Additions" },
           { path: "/stock-adjustments/out", icon: "returns", label: isArabic ? "سندات التسوية بالخصم" : "Stock Deductions" },

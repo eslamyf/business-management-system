@@ -22,6 +22,7 @@ const Dashboard = lazyWithRetry(() => import("./pages/Dashboard"));
 const CustomerPortal = lazyWithRetry(() => import("./pages/CustomerPortal"));
 const Customers = lazyWithRetry(() => import("./pages/Customers"));
 const Products = lazyWithRetry(() => import("./pages/Products"));
+const ItemsCatalog = lazyWithRetry(() => import("./pages/ItemsCatalog"));
 const Sales = lazyWithRetry(() => import("./pages/Sales"));
 const Purchases = lazyWithRetry(() => import("./pages/Purchases"));
 const Returns = lazyWithRetry(() => import("./pages/Returns"));
@@ -106,6 +107,7 @@ function DashboardLayout() {
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/customers" element={<Customers />} />
                   <Route path="/products" element={<Products />} />
+                  <Route path="/items-catalog" element={<ItemsCatalog />} />
                   <Route path="/sales" element={<Sales />} />
                   <Route path="/purchases" element={<Purchases />} />
                   <Route path="/returns" element={<Returns />} />

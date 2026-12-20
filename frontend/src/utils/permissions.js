@@ -171,6 +171,10 @@ export const ROUTE_ACCESS_RULES = {
     excludeRoles: ["customer"],
     anyPermissions: ["inventory.view", "inventory.manage"],
   },
+  "/items-catalog": {
+    excludeRoles: ["customer"],
+    anyPermissions: ["inventory.view", "inventory.manage"],
+  },
   "/stock-movements": {
     excludeRoles: ["customer"],
     anyPermissions: ["inventory.manage", "accounting.reports.view"],

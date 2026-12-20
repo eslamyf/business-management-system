@@ -114,6 +114,13 @@ const ROUTE_META = {
     groupEn: "Inventory",
     icon: "fa-solid fa-boxes-stacked",
   },
+  "/items-catalog": {
+    ar: "بيانات الأصناف (خدمي / مخزوني)",
+    en: "Items Master",
+    groupAr: "المخزن",
+    groupEn: "Inventory",
+    icon: "fa-solid fa-address-card",
+  },
   "/sales": {
     ar: "فواتير البيع",
     en: "Sales Invoices",
