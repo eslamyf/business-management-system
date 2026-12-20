@@ -188,7 +188,7 @@ const ROUTE_META = {
 
 function Navbar({ onToggleSidebar }) {
   const { language, toggleLanguage } = useLanguage();
-  const { user, logout } = useAuth();
+  const { user, isRealAdmin, previewRole, setPreviewRole, logout } = useAuth();
   const { products = [], sales = [], purchases = [], settings } = useData();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -461,6 +461,39 @@ function Navbar({ onToggleSidebar }) {
             </div>
           )}
         </div>
+
+        {isRealAdmin && (
+          <select
+            aria-label={isArabic ? "معاينة النظام بدور آخر (للأدمن فقط)" : "Preview app as role (Admin only)"}
+            value={previewRole || "admin"}
+            onChange={(e) => {
+              const nextRole = e.target.value;
+              setPreviewRole(nextRole);
+              const nextHome = nextRole === "customer" ? "/customer-portal" : "/dashboard";
+              navigate(nextHome);
+            }}
+            style={{
+              height: 36,
+              padding: "0 10px",
+              borderRadius: 10,
+              border: `1px solid ${previewRole ? "#f59e0b" : "#cbd5e1"}`,
+              background: previewRole ? "#fffbeb" : "#f8fafc",
+              color: previewRole ? "#92400e" : "#0f172a",
+              fontWeight: 700,
+              fontSize: 12.5,
+              cursor: "pointer",
+            }}
+            title={isArabic ? "معاينة النظام كأي دور آخر (تظهر لك كأدمن فقط)" : "Admin-only role preview switcher"}
+          >
+            <option value="admin">{isArabic ? "👑 مدير النظام (فعلي)" : "👑 Admin (Real)"}</option>
+            <option value="manager">{isArabic ? "معاينة: مدير" : "Preview: Manager"}</option>
+            <option value="accountant">{isArabic ? "معاينة: محاسب" : "Preview: Accountant"}</option>
+            <option value="cashier">{isArabic ? "معاينة: كاشير" : "Preview: Cashier"}</option>
+            <option value="staff">{isArabic ? "معاينة: موظف" : "Preview: Staff"}</option>
+            <option value="company">{isArabic ? "معاينة: شركة" : "Preview: Company"}</option>
+            <option value="customer">{isArabic ? "معاينة: عميل" : "Preview: Customer"}</option>
+          </select>
+        )}
 
         <button
           type="button"

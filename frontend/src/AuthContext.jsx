@@ -24,6 +24,33 @@ function fetchCurrentSession() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [previewRole, setPreviewRoleState] = useState("");
+
+  const isRealAdmin = user?.role === "admin";
+
+  const setPreviewRole = useCallback(
+    (nextRole) => {
+      if (!isRealAdmin) return;
+      if (!nextRole || nextRole === "admin") {
+        setPreviewRoleState("");
+      } else {
+        setPreviewRoleState(nextRole);
+      }
+    },
+    [isRealAdmin]
+  );
+
+  const effectiveUser = useMemo(() => {
+    if (!user) return null;
+    if (user.role === "admin" && previewRole && previewRole !== "admin") {
+      return {
+        ...user,
+        role: previewRole,
+        permissions: [],
+      };
+    }
+    return user;
+  }, [user, previewRole]);
 
   const logout = useCallback(async () => {
     try {
@@ -33,6 +60,7 @@ export function AuthProvider({ children }) {
     }
     clearApiCache();
     setApiCacheScope({});
+    setPreviewRoleState("");
     setUser(null);
   }, []);
 
@@ -90,7 +118,11 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      user,
+      user: effectiveUser,
+      realUser: user,
+      isRealAdmin,
+      previewRole,
+      setPreviewRole,
       authLoading,
       isAuthenticated: Boolean(user),
       login,
@@ -98,7 +130,7 @@ export function AuthProvider({ children }) {
       logout,
       updateProfile,
     }),
-    [user, authLoading, login, register, logout, updateProfile]
+    [effectiveUser, user, isRealAdmin, previewRole, setPreviewRole, authLoading, login, register, logout, updateProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
