@@ -444,6 +444,54 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Simple Mode Quick Actions (>= 44px accessible targets) */}
+      <section
+        aria-label={ar ? "إجراءات سريعة" : "Quick actions"}
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          gap: "12px",
+          marginBottom: "18px",
+        }}
+      >
+        {[
+          { label: ar ? "فاتورة جديدة" : "New Invoice", icon: "fa-file-invoice", route: "/sales-erp", color: "#2563eb" },
+          { label: ar ? "قبض (فلوس داخلة)" : "Money In", icon: "fa-arrow-down", route: "/treasury", color: "#059669" },
+          { label: ar ? "صرف (فلوس خارجة)" : "Money Out", icon: "fa-arrow-up", route: "/expenses", color: "#dc2626" },
+          { label: ar ? "العملاء" : "Customers", icon: "fa-users", route: "/customers", color: "#7c3aed" },
+          { label: ar ? "التقارير" : "Reports", icon: "fa-chart-pie", route: "/reports", color: "#0891b2" },
+        ]
+          .filter((a) => canAccessRoute(user, a.route))
+          .map((action) => (
+            <button
+              key={action.route + action.icon}
+              type="button"
+              onClick={() => navigate(action.route)}
+              style={{
+                minHeight: "52px",
+                padding: "10px 14px",
+                borderRadius: "12px",
+                border: "1px solid #e2e8f0",
+                background: "#ffffff",
+                color: "#0f172a",
+                fontWeight: 700,
+                fontSize: "14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                cursor: "pointer",
+                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
+              }}
+            >
+              <span style={{ color: action.color, display: "inline-flex" }}>
+                <AppIcon name={action.icon} size={18} />
+              </span>
+              <span>{action.label}</span>
+            </button>
+          ))}
+      </section>
+
       {/* Expandable Enterprise KPI Grid */}
       <section className="erp-kpi-section" aria-label={ar ? "مؤشرات الأداء" : "KPIs"}>
         <div className="erp-kpi-grid">
@@ -472,9 +520,9 @@ export default function Dashboard() {
               className="erp-expand-toggle"
               onClick={() => setShowAllKpis((prev) => !prev)}
             >
-              <i
-                className={`fa-solid ${showAllKpis ? "fa-chevron-up" : "fa-chevron-down"}`}
-                aria-hidden="true"
+              <AppIcon
+                name={showAllKpis ? "fa-chevron-up" : "fa-chevron-down"}
+                size={14}
               />
               <span>
                 {showAllKpis
