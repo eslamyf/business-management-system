@@ -102,7 +102,7 @@ export default function Register() {
           </ul>
         </aside>
 
-        <div className="erp-auth-main">
+        <main className="erp-auth-main">
           <div className="auth-card">
             <div className="auth-top-bar">
               <Logo />
@@ -230,7 +230,7 @@ export default function Register() {
               <Link to="/login">{ar ? "تسجيل الدخول" : "Sign In"}</Link>
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );

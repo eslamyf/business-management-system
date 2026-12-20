@@ -147,7 +147,7 @@ export default function Login() {
           </ul>
         </aside>
 
-        <div className="erp-auth-main">
+        <main className="erp-auth-main">
           <div className="auth-card">
             <div className="auth-top-bar">
               <Logo />
@@ -279,7 +279,7 @@ export default function Login() {
               <Link to="/register">{ar ? "إنشاء حساب جديد" : "Create Account"}</Link>
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );
