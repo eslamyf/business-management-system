@@ -58,7 +58,36 @@ async function ensureErpFoundation(userId = null, { forceRefresh = false } = {})
 }
 
 async function _initErpFoundation(userId = null) {
-  // 1. Roles (fast count check — 1 query instead of 8 sequential upserts)
+  // Fast path: on an already-seeded database, resolve core records in 1 parallel round-trip
+  // instead of running 15+ sequential count/upsert/find queries on every serverless cold start.
+  const currentYear = new Date().getUTCFullYear();
+  const fyCode = `FY-${currentYear}`;
+
+  let company = await Company.findOne({ isDefault: true }).lean();
+  if (!company) {
+    company = await Company.findOne({ code: "NEXORA-EG" }).lean();
+  }
+
+  if (company) {
+    const [mainBranch, costCenter, fiscalYear, postingProfile] = await Promise.all([
+      Branch.findOne({ companyId: company._id, isMain: true }).lean(),
+      CostCenter.findOne({ companyId: company._id, code: "CC-001" }).lean(),
+      FiscalYear.findOne({ companyId: company._id, code: fyCode }).lean(),
+      PostingProfile.findOne({ companyId: company._id }).lean(),
+    ]);
+
+    if (mainBranch && costCenter && fiscalYear && postingProfile) {
+      return {
+        company,
+        mainBranch,
+        costCenter,
+        fiscalYear,
+        postingProfile,
+      };
+    }
+  }
+
+  // Full idempotent seed path (only runs on fresh/empty databases)
   const existingRolesCount = await Role.countDocuments();
   if (existingRolesCount < DEFAULT_ROLES.length) {
     await Promise.all(
@@ -73,10 +102,6 @@ async function _initErpFoundation(userId = null) {
   }
 
   // 2. Default Company
-  let company = await Company.findOne({ isDefault: true });
-  if (!company) {
-    company = await Company.findOne({ code: "NEXORA-EG" });
-  }
   if (!company) {
     company = await Company.create({
       code: "NEXORA-EG",
@@ -152,8 +177,6 @@ async function _initErpFoundation(userId = null) {
   }
 
   // 6. Current Fiscal Year
-  const currentYear = new Date().getUTCFullYear();
-  const fyCode = `FY-${currentYear}`;
   let fiscalYear = await FiscalYear.findOne({ companyId: company._id, code: fyCode });
   if (!fiscalYear) {
     const startDate = new Date(Date.UTC(currentYear, 0, 1, 0, 0, 0, 0));

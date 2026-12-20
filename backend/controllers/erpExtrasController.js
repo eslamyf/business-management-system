@@ -16,9 +16,20 @@ const { resolveCompanyId } = require("./orgController");
 const taxEngineService = require("../services/taxEngineService");
 const postingService = require("../services/postingService");
 
+// Short-TTL in-memory cache for ERP KPIs so repeated visits respond in <5ms
+const KPI_CACHE_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 30_000;
+const kpiCache = new Map();
+
 async function getErpDashboardKpis(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
+    const cacheKey = String(companyId);
+    const cached = kpiCache.get(cacheKey);
+    if (KPI_CACHE_TTL_MS > 0 && cached && Date.now() < cached.expiresAt) {
+      res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
+      return res.json(cached.data);
+    }
+
     const in7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     const [
@@ -58,7 +69,9 @@ async function getErpDashboardKpis(req, res, next) {
         companyId,
         dueDate: { $lte: in7Days },
         status: { $in: ["UNDER_COLLECTION", "DEPOSITED", "ISSUED"] },
-      }).lean(),
+      })
+        .select("amountBase")
+        .lean(),
       Product.countDocuments({ $expr: { $lte: ["$stock", "$minStock"] } }),
       CrmLead.countDocuments({ companyId, stage: { $nin: ["WON", "LOST"] } }),
       taxEngineService.getVatReturnReport({ companyId }),
@@ -70,7 +83,7 @@ async function getErpDashboardKpis(req, res, next) {
       0
     );
 
-    res.json({
+    const payload = {
       counts: {
         customers: customersCount,
         suppliers: suppliersCount,
@@ -93,7 +106,14 @@ async function getErpDashboardKpis(req, res, next) {
         whtPayable: vatReturn.withholdingTaxPayable,
         trialBalanceBalanced: trialBalance.totals.isBalanced,
       },
-    });
+    };
+
+    if (KPI_CACHE_TTL_MS > 0) {
+      kpiCache.set(cacheKey, { data: payload, expiresAt: Date.now() + KPI_CACHE_TTL_MS });
+    }
+
+    res.set("Cache-Control", "private, max-age=15, stale-while-revalidate=60");
+    return res.json(payload);
   } catch (error) {
     next(error);
   }
