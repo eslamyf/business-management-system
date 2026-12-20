@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import { useAuth } from "../context/authContext";
 import { useLanguage } from "../context/languageContext";
@@ -304,8 +304,9 @@ export default function Login() {
             )}
 
             <div className="auth-footer">
-              {ar ? "ليس لديك حساب؟" : "Don't have an account?"}{" "}
-              <Link to="/register">{ar ? "إنشاء حساب جديد" : "Create Account"}</Link>
+              {ar
+                ? "تُنشأ الحسابات عبر إدارة النظام فقط — تواصل مع المسؤول لإنشاء حسابك."
+                : "Accounts are created by system administrators only."}
             </div>
           </div>
         </main>

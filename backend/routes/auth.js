@@ -37,7 +37,17 @@ const otpLimiter = createRateLimiter({
   message: "تم تجاوز الحد المسموح لطلب رمز الاستعادة، يرجى المحاولة بعد ساعة.",
 });
 
-router.post("/register", authLimiter, validate(registerSchema), authController.register);
+const blockPublicSignup = (req, res, next) => {
+  if (process.env.ALLOW_PUBLIC_SIGNUP === "true") {
+    return next();
+  }
+  return res.status(403).json({
+    message: "التسجيل الذاتي مغلق حالياً. تُنشأ الحسابات عبر إدارة النظام فقط.",
+    code: "PUBLIC_SIGNUP_DISABLED",
+  });
+};
+
+router.post("/register", blockPublicSignup, authLimiter, validate(registerSchema), authController.register);
 router.post("/login", authLimiter, validate(loginSchema), authController.login);
 router.post("/logout", authController.logout);
 router.post("/forgot-password", otpLimiter, validate(forgotPasswordSchema), authController.forgotPassword);

@@ -73,18 +73,34 @@ describe("Mizan MERN API Integration (live MongoDB)", () => {
   });
 
   it("registers public signups as isolated customer accounts and enforces RBAC", async () => {
-    const regCustomer = await api("/api/auth/register", {
+    // Public signup is disabled by default
+    const blocked = await api("/api/auth/register", {
       method: "POST",
-      body: {
-        name: "Portal Client",
-        email: "client@test.com",
-        password: "Password123",
-        phone: "01099887766",
-        address: "Nasr City, Cairo",
-        role: "admin",
-        customPermissions: ["*"],
-      },
+      body: { name: "Blocked", email: "blocked@test.com", password: "Password123" },
     });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.data.code, "PUBLIC_SIGNUP_DISABLED");
+
+    const prevAllow = process.env.ALLOW_PUBLIC_SIGNUP;
+    process.env.ALLOW_PUBLIC_SIGNUP = "true";
+    let regCustomer;
+    try {
+      regCustomer = await api("/api/auth/register", {
+        method: "POST",
+        body: {
+          name: "Portal Client",
+          email: "client@test.com",
+          password: "Password123",
+          phone: "01099887766",
+          address: "Nasr City, Cairo",
+          role: "admin",
+          customPermissions: ["*"],
+        },
+      });
+    } finally {
+      if (prevAllow === undefined) delete process.env.ALLOW_PUBLIC_SIGNUP;
+      else process.env.ALLOW_PUBLIC_SIGNUP = prevAllow;
+    }
     assert.equal(regCustomer.status, 201);
     assert.equal(regCustomer.data.user.role, "customer");
     assert.ok(regCustomer.data.user.customerId, "Customer record should be auto-linked");

@@ -493,18 +493,21 @@ export default function MasterData() {
                   onChange={(e) => setForm((p) => ({ ...p, customerId: e.target.value }))}
                 >
                   <option value="">{ar ? "إنشاء / ربط تلقائي بالإيميل" : "Auto-link by email"}</option>
-                  {customersList.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.email})
-                    </option>
-                  ))}
+                  {customersList.map((c, idx) => {
+                    const cid = c.id || c._id || `cust-${idx}`;
+                    return (
+                      <option key={cid} value={c.id || c._id || ""}>
+                        {c.name} ({c.email})
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             )}
 
             <button type="submit" className="primary-btn" style={{ alignSelf: "end" }}>
               <AppIcon name="fa-solid fa-user-plus" size={15} />
-              <span>{ar ? "إضافة مستخدم" : "Add User"}</span>
+              <span>{ar ? "إضافة حساب / مستخدم" : "Add Account / User"}</span>
             </button>
           </form>
 

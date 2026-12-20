@@ -18,7 +18,6 @@ import { getDefaultRouteForUser } from "./utils/permissions";
 import "./App.css";
 import "./styles/enterprise.css";
 
-const Register = lazyWithRetry(() => import("./pages/Register"));
 const Dashboard = lazyWithRetry(() => import("./pages/Dashboard"));
 const CustomerPortal = lazyWithRetry(() => import("./pages/CustomerPortal"));
 const Customers = lazyWithRetry(() => import("./pages/Customers"));
@@ -144,7 +143,7 @@ function AppRoutes() {
     <Suspense fallback={<PageLoadingFallback isArabic={isArabic} />}>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<Navigate to="/login" replace />} />
         <Route
           path="/*"
           element={
