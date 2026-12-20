@@ -6,7 +6,7 @@ import { useAuth } from "../context/authContext";
 import { useData } from "../context/dataContext";
 import { useLanguage } from "../context/languageContext";
 import { useToast } from "../context/toastContext";
-import { getDefaultRouteForUser, hasUserPermission, ROLE_LABELS } from "../utils/permissions";
+import { canAccessRoute, getDefaultRouteForUser, hasUserPermission, ROLE_LABELS } from "../utils/permissions";
 
 const ROUTE_META = {
   "/customer-portal": {
@@ -201,6 +201,7 @@ function Navbar({ onToggleSidebar }) {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [breadcrumbOpen, setBreadcrumbOpen] = useState(false);
 
   const navRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -296,6 +297,7 @@ function Navbar({ onToggleSidebar }) {
         setSearchOpen(false);
         setNotifOpen(false);
         setProfileOpen(false);
+        setBreadcrumbOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -364,33 +366,78 @@ function Navbar({ onToggleSidebar }) {
           </div>
 
           <nav className="erp-breadcrumb-trail" aria-label="Breadcrumb">
-            <Link to={homeRoute}>{isArabic ? "الرئيسية" : "Home"}</Link>
+            <Link to={homeRoute} onClick={() => setBreadcrumbOpen(false)}>
+              {isArabic ? "الرئيسية" : "Home"}
+            </Link>
             {currentMeta.groupAr && (() => {
               const g = currentMeta.groupAr;
-              const groupRoute =
-                currentMeta.groupPath ||
-                (g.includes("مشتريات")
-                  ? "/purchasing-erp"
-                  : g.includes("مبيعات") || g.includes("عملاء")
-                    ? "/sales-erp"
-                    : g.includes("مخزن")
-                      ? "/products"
-                      : g.includes("مالية") || g.includes("خزنة") || g.includes("محاسبة")
-                        ? "/general-ledger"
-                        : g.includes("موارد") || g.includes("أصول") || g.includes("مشاريع")
-                          ? "/hr-payroll"
-                          : g.includes("نظام")
-                            ? "/settings"
-                            : homeRoute);
+              const matchGroup = (meta) => {
+                if (g.includes("مالية") || g.includes("خزنة") || g.includes("محاسبة")) {
+                  return meta.groupAr && (meta.groupAr.includes("مالية") || meta.groupAr.includes("خزنة") || meta.groupAr.includes("محاسبة"));
+                }
+                if (g.includes("مبيعات") || g.includes("عملاء")) {
+                  return meta.groupAr && (meta.groupAr.includes("مبيعات") || meta.groupAr.includes("عملاء"));
+                }
+                if (g.includes("مشتريات") || g.includes("مخزن")) {
+                  return meta.groupAr && (meta.groupAr.includes("مشتريات") || meta.groupAr.includes("مخزن"));
+                }
+                if (g.includes("موارد") || g.includes("أصول") || g.includes("مشاريع")) {
+                  return meta.groupAr && (meta.groupAr.includes("موارد") || meta.groupAr.includes("أصول") || meta.groupAr.includes("مشاريع"));
+                }
+                return meta.groupAr === g;
+              };
+              const groupPages = Object.entries(ROUTE_META)
+                .filter(([path, meta]) => matchGroup(meta) && canAccessRoute(user, path));
+
               return (
                 <>
                   <span>/</span>
-                  <Link to={groupRoute}>{isArabic ? currentMeta.groupAr : currentMeta.groupEn}</Link>
+                  <div className="erp-breadcrumb-group-wrap">
+                    <button
+                      type="button"
+                      className={`erp-breadcrumb-group-btn ${breadcrumbOpen ? "open" : ""}`}
+                      onClick={() => {
+                        setBreadcrumbOpen((prev) => !prev);
+                        setNotifOpen(false);
+                        setProfileOpen(false);
+                      }}
+                      aria-expanded={breadcrumbOpen}
+                      aria-haspopup="menu"
+                    >
+                      <span>{isArabic ? currentMeta.groupAr : currentMeta.groupEn}</span>
+                      <AppIcon name="fa-chevron-down" size={10} />
+                    </button>
+
+                    {breadcrumbOpen && groupPages.length > 0 && (
+                      <div className="nav-dropdown breadcrumb-dropdown" role="menu">
+                        {groupPages.map(([path, meta]) => {
+                          const active = location.pathname === path;
+                          return (
+                            <button
+                              key={path}
+                              type="button"
+                              role="menuitem"
+                              className={`nav-dropdown-item ${active ? "active-route" : ""}`}
+                              onClick={() => {
+                                setBreadcrumbOpen(false);
+                                if (!active) navigate(path);
+                              }}
+                            >
+                              <AppIcon name={meta.icon} size={13} />
+                              <span>{isArabic ? meta.ar : meta.en}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </>
               );
             })()}
             <span>/</span>
-            <Link to={location.pathname}>{isArabic ? currentMeta.ar : currentMeta.en}</Link>
+            <span className="erp-breadcrumb-current" aria-current="page">
+              {isArabic ? currentMeta.ar : currentMeta.en}
+            </span>
           </nav>
         </div>
       </div>
