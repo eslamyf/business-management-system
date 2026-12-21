@@ -1,4 +1,4 @@
-# 💼 NEXORA — Egyptian Business Management System (ERP)
+# 💼 Mizan — Egyptian Business Management System (ERP)
 
 A full-stack **MERN** ERP system built for Egyptian businesses, covering the full operations cycle: sales, purchasing, inventory, treasury, accounting, payroll, assets, and tax reporting — with an Arabic (RTL) interface.
 
