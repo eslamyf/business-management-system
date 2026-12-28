@@ -116,9 +116,24 @@ export default function PosWorkspace() {
   const activeShift = useMemo(() => {
     const myId = String(user?.id || user?._id || "");
     return shifts.find(
-      (s) => s.status === "OPEN" && String(s.cashierId?._id || s.cashierId || "") === myId
+      (s) =>
+        s.status === "OPEN" &&
+        String(s.cashierId?.id || s.cashierId?._id || s.cashierId || "") === myId
     ) || null;
   }, [shifts, user]);
+
+  const posStats = useMemo(() => {
+    let openCount = 0;
+    let totalOpeningCash = 0;
+    for (const s of shifts) {
+      if (s.status === "OPEN") openCount += 1;
+      totalOpeningCash += Number(s.openingCash || 0);
+    }
+    const posSalesTotal = documents
+      .filter((d) => d.shiftId || d.documentType === "POS_RECEIPT")
+      .reduce((sum, d) => sum + Number(d.totalAmount || d.grandTotal || 0), 0);
+    return { total: shifts.length, openCount, totalOpeningCash, posSalesTotal };
+  }, [documents, shifts]);
 
   const filteredProducts = useMemo(() => {
     const list = Array.isArray(products) ? products : [];
@@ -541,6 +556,62 @@ export default function PosWorkspace() {
         </div>
       )}
 
+      {/* POS KPI SUMMARY STRIP */}
+      {tab === "pos" && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <div
+            style={{
+              background: activeShift ? "#ecfdf5" : "#f8fafc",
+              border: `1px solid ${activeShift ? "#bbf7d0" : "#e2e8f0"}`,
+              borderRadius: 14,
+              padding: "14px 16px",
+              textAlign: "start",
+            }}
+          >
+            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: activeShift ? "#15803d" : "#64748b" }}>
+              {ar ? "الوردية النشطة الآن" : "Active Shift"}
+            </div>
+            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", marginTop: 4 }}>
+              {activeShift ? activeShift.name : ar ? "لا توجد وردية مفتوحة" : "No Open Shift"}
+            </div>
+          </div>
+
+          <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 14, padding: "14px 16px", textAlign: "start" }}>
+            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1d4ed8" }}>
+              {ar ? "إجمالي الورديات" : "Total Shifts"}
+            </div>
+            <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#1e3a8a", marginTop: 4 }}>
+              {posStats.total} <small style={{ fontSize: "0.78rem", fontWeight: 600 }}>({posStats.openCount} {ar ? "مفتوحة" : "open"})</small>
+            </div>
+          </div>
+
+          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: "14px 16px", textAlign: "start" }}>
+            <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748b" }}>
+              {ar ? "إجمالي العهد الافتتاحية" : "Total Opening Cash"}
+            </div>
+            <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+              {formatLocalizedMoney(posStats.totalOpeningCash, ar, { minDecimals: 2 })}
+            </div>
+          </div>
+
+          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 14, padding: "14px 16px", textAlign: "start" }}>
+            <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748b" }}>
+              {ar ? "مبيعات نقاط البيع" : "POS Sales"}
+            </div>
+            <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
+              {formatLocalizedMoney(posStats.posSalesTotal, ar, { minDecimals: 2 })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ACTIVE OPEN SHIFT → LIVE SELLING PANEL */}
       {tab === "pos" && activeShift && (
         <section
@@ -832,7 +903,7 @@ export default function PosWorkspace() {
                   <div className="customer-form-group" style={{ margin: 0 }}>
                     <label>{ar ? "اسم الوردية *" : "Shift Name *"}</label>
                     <input
-                      className="form-input"
+                      style={{ textAlign: "start" }}
                       required
                       value={shiftForm.name}
                       onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
@@ -844,7 +915,7 @@ export default function PosWorkspace() {
                     <div className="customer-form-group" style={{ margin: 0 }}>
                       <label>{ar ? "المندوب المرتبط *" : "Representative *"}</label>
                       <select
-                        className="form-input"
+                        style={{ textAlign: "start" }}
                         value={
                           selectedRepId ||
                           String(matchedRep?._id || matchedRep?.id || representatives[0]?._id || representatives[0]?.id || "")
@@ -864,7 +935,7 @@ export default function PosWorkspace() {
                     <label>{ar ? "تاريخ الوردية *" : "Shift Date *"}</label>
                     <input
                       type="date"
-                      className="form-input"
+                      style={{ textAlign: "start" }}
                       required
                       value={shiftForm.shiftDate}
                       onChange={(e) => setShiftForm((p) => ({ ...p, shiftDate: e.target.value }))}
@@ -875,7 +946,7 @@ export default function PosWorkspace() {
                     <label>{ar ? "وقت البداية *" : "Start Time *"}</label>
                     <input
                       type="time"
-                      className="form-input"
+                      style={{ textAlign: "start" }}
                       required
                       value={shiftForm.startTime}
                       onChange={(e) => setShiftForm((p) => ({ ...p, startTime: e.target.value }))}
@@ -991,7 +1062,9 @@ export default function PosWorkspace() {
                 {shifts.length > 0 ? (
                   shifts.map((shift, idx) => {
                     const sid = shift.id || shift._id || `sh-${idx}`;
-                    const isOwner = String(shift.cashierId?._id || shift.cashierId) === String(user?.id || user?._id);
+                    const isOwner =
+                      String(shift.cashierId?.id || shift.cashierId?._id || shift.cashierId || "") ===
+                      String(user?.id || user?._id || "");
                     return (
                       <tr key={sid}>
                         <td><strong>{shift.name}</strong></td>
