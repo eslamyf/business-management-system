@@ -700,7 +700,7 @@ export default function PosWorkspace() {
                         onClick={() => addToCart(product)}
                         style={{
                           textAlign: ar ? "right" : "left",
-                          padding: 12,
+                          padding: 10,
                           borderRadius: 12,
                           border: "1px solid #e2e8f0",
                           background: "#ffffff",
@@ -709,8 +709,32 @@ export default function PosWorkspace() {
                           flexDirection: "column",
                           gap: 6,
                           boxShadow: "0 1px 2px rgba(15,23,42,0.04)",
+                          overflow: "hidden",
                         }}
                       >
+                        <div
+                          style={{
+                            width: "100%",
+                            height: 92,
+                            borderRadius: 8,
+                            background: "#f1f5f9",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            overflow: "hidden",
+                          }}
+                        >
+                          {product.imageUrl ? (
+                            <img
+                              src={product.imageUrl}
+                              alt={product.name}
+                              loading="lazy"
+                              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                            />
+                          ) : (
+                            <AppIcon name="fa-solid fa-box" size={22} style={{ color: "#94a3b8" }} />
+                          )}
+                        </div>
                         <strong style={{ fontSize: 13.5, color: "#0f172a" }}>{product.name}</strong>
                         <span style={{ fontSize: 13, fontWeight: 700, color: "#2563eb" }}>
                           {formatLocalizedMoney(product.price, ar, { minDecimals: 2 })}
