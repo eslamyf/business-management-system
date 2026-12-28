@@ -103,6 +103,41 @@ export default function FinancialReports() {
     [isArabic ? "الرصيد التراكمي" : "Running Balance"]: r.runningBalance,
   }));
 
+  const exportCashFlowRows = cashFlow
+    ? [
+        {
+          [isArabic ? "البند" : "Line Item"]: isArabic ? "رصيد النقدية أول المدة" : "Opening Cash",
+          [isArabic ? "القيمة" : "Amount"]: cashFlow.openingCash,
+        },
+        {
+          [isArabic ? "البند" : "Line Item"]: isArabic
+            ? "التدفقات النقدية من الأنشطة التشغيلية"
+            : "Operating Cash Flow",
+          [isArabic ? "القيمة" : "Amount"]: cashFlow.operatingCashFlow,
+        },
+        {
+          [isArabic ? "البند" : "Line Item"]: isArabic
+            ? "التدفقات النقدية من الأنشطة الاستثمارية"
+            : "Investing Cash Flow",
+          [isArabic ? "القيمة" : "Amount"]: cashFlow.investingCashFlow,
+        },
+        {
+          [isArabic ? "البند" : "Line Item"]: isArabic
+            ? "التدفقات النقدية من الأنشطة التمويلية"
+            : "Financing Cash Flow",
+          [isArabic ? "القيمة" : "Amount"]: cashFlow.financingCashFlow,
+        },
+        {
+          [isArabic ? "البند" : "Line Item"]: isArabic ? "صافي التغير في النقدية" : "Net Cash Change",
+          [isArabic ? "القيمة" : "Amount"]: cashFlow.netCashChange,
+        },
+        {
+          [isArabic ? "البند" : "Line Item"]: isArabic ? "رصيد النقدية آخر المدة" : "Closing Cash",
+          [isArabic ? "القيمة" : "Amount"]: cashFlow.closingCash,
+        },
+      ]
+    : [];
+
   if (loading) {
     return (
       <PageSkeleton
@@ -113,33 +148,51 @@ export default function FinancialReports() {
 
   return (
     <div className="page-container">
-      <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <div>
-          <h1 className="page-title">{isArabic ? "التقارير المالية الرسمية (EAS)" : "EAS Financial Statements & Reports"}</h1>
+      <div
+        className="page-header"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "16px",
+          textAlign: "start",
+        }}
+      >
+        <div style={{ flex: "1 1 320px", minWidth: 0, textAlign: "start" }}>
+          <h1 className="page-title">
+            {isArabic ? "التقارير المالية الرسمية (EAS)" : "EAS Financial Statements & Reports"}
+          </h1>
           <p className="page-subtitle">
             {isArabic
-              ? "كشف حساب دفتر الأستاذ (برصيد أول المدة وتراكمي)، قائمة الدخل، المركز المالي، التدفقات النقدية، وأعمار الديون"
-              : "General Ledger Statement, Income Statement, Balance Sheet, Cash Flow, and AR/AP Aging"}
+              ? "كشف حساب دفتر الأستاذ، قائمة الدخل، المركز المالي، التدفقات النقدية، وأعمار الديون"
+              : "General Ledger, Income Statement, Balance Sheet, Cash Flow, and AR/AP Aging"}
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-          <input
-            type="date"
-            className="form-input"
-            style={{ width: "150px" }}
-            aria-label={isArabic ? "من تاريخ" : "From date"}
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-          />
-          <input
-            type="date"
-            className="form-input"
-            style={{ width: "150px" }}
-            aria-label={isArabic ? "إلى تاريخ" : "To date"}
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-          />
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>
+            <span>{isArabic ? "من تاريخ" : "From"}</span>
+            <input
+              type="date"
+              className="form-input"
+              style={{ width: "152px" }}
+              aria-label={isArabic ? "من تاريخ" : "From date"}
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>
+            <span>{isArabic ? "إلى تاريخ" : "To"}</span>
+            <input
+              type="date"
+              className="form-input"
+              style={{ width: "152px" }}
+              aria-label={isArabic ? "إلى تاريخ" : "To date"}
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
+          </label>
           <button type="button" className="primary-btn" onClick={() => loadStatements()}>
             <AppIcon name="fa-solid fa-rotate" size={15} /> {isArabic ? "تحديث" : "Refresh"}
           </button>
@@ -147,7 +200,7 @@ export default function FinancialReports() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-start" }}>
         {[
           { id: "statement", ar: "كشف حساب (دفتر الأستاذ)", en: "Account Statement (GL)", icon: "fa-book-open" },
           { id: "pl", ar: "قائمة الدخل", en: "Income Statement", icon: "fa-chart-column" },
@@ -314,18 +367,142 @@ export default function FinancialReports() {
 
       {/* TAB 4: CASH FLOW */}
       {activeTab === "cf" && cashFlow && (
-        <div className="card" style={{ padding: "16px", maxWidth: "640px" }}>
-          <h2 style={{ marginTop: 0 }}>{isArabic ? "قائمة التدفقات النقدية" : "Cash Flow Statement"}</h2>
-          <table className="data-table">
-            <tbody>
-              <tr><td>{isArabic ? "رصيد النقدية أول المدة" : "Opening Cash"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.openingCash, isArabic, { minDecimals: 2 })}</td></tr>
-              <tr><td>{isArabic ? "التدفقات النقدية من الأنشطة التشغيلية" : "Operating Cash Flow"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.operatingCashFlow, isArabic, { minDecimals: 2 })}</td></tr>
-              <tr><td>{isArabic ? "التدفقات النقدية من الأنشطة الاستثمارية" : "Investing Cash Flow"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.investingCashFlow, isArabic, { minDecimals: 2 })}</td></tr>
-              <tr><td>{isArabic ? "التدفقات النقدية من الأنشطة التمويلية" : "Financing Cash Flow"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.financingCashFlow, isArabic, { minDecimals: 2 })}</td></tr>
-              <tr style={{ fontWeight: 700, background: "#f8fafc" }}><td>{isArabic ? "صافي التغير في النقدية" : "Net Cash Change"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.netCashChange, isArabic, { minDecimals: 2 })}</td></tr>
-              <tr style={{ fontWeight: 800, background: "#dcfce7" }}><td>{isArabic ? "رصيد النقدية آخر المدة" : "Closing Cash"}</td><td style={{ textAlign: "end" }}>{formatLocalizedMoney(cashFlow.closingCash, isArabic, { minDecimals: 2 })}</td></tr>
-            </tbody>
-          </table>
+        <div className="card" style={{ padding: "20px", textAlign: "start" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "12px",
+              marginBottom: "16px",
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 800, color: "#0f172a" }}>
+                {isArabic ? "قائمة التدفقات النقدية" : "Cash Flow Statement"}
+              </h2>
+              <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+                {isArabic
+                  ? `الطريقة المباشرة لحسابات النقدية والبنوك خلال الفترة من ${fromDate} إلى ${toDate}`
+                  : `Direct method over Cash & Bank accounts (${fromDate} to ${toDate})`}
+              </p>
+            </div>
+            <ExportMenu
+              rows={exportCashFlowRows}
+              fileName={`Cash-Flow-${fromDate}-to-${toDate}`}
+              title={isArabic ? "قائمة التدفقات النقدية" : "Cash Flow Statement"}
+            />
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gap: "12px",
+              marginBottom: "18px",
+            }}
+          >
+            <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "14px 16px" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>
+                {isArabic ? "رصيد النقدية أول المدة" : "Opening Cash"}
+              </div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", marginTop: "4px", fontVariantNumeric: "tabular-nums" }}>
+                {formatLocalizedMoney(cashFlow.openingCash, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+
+            <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "14px 16px" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>
+                {isArabic ? "صافي التغير في النقدية" : "Net Cash Change"}
+              </div>
+              <div
+                style={{
+                  fontSize: "1.15rem",
+                  fontWeight: 800,
+                  marginTop: "4px",
+                  fontVariantNumeric: "tabular-nums",
+                  color: cashFlow.netCashChange > 0 ? "#15803d" : cashFlow.netCashChange < 0 ? "#b91c1c" : "#0f172a",
+                }}
+              >
+                {formatLocalizedMoney(cashFlow.netCashChange, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+
+            <div style={{ background: "#ecfdf5", border: "1px solid #bbf7d0", borderRadius: "12px", padding: "14px 16px" }}>
+              <div style={{ fontSize: "0.8rem", color: "#166534", fontWeight: 700 }}>
+                {isArabic ? "رصيد النقدية آخر المدة" : "Closing Cash"}
+              </div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#15803d", marginTop: "4px", fontVariantNumeric: "tabular-nums" }}>
+                {formatLocalizedMoney(cashFlow.closingCash, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+          </div>
+
+          <div className="table-responsive">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "start" }}>{isArabic ? "البند / النشاط" : "Activity / Line Item"}</th>
+                  <th style={{ textAlign: "end" }}>{isArabic ? "القيمة" : "Amount"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style={{ textAlign: "start", fontWeight: 600 }}>{isArabic ? "رصيد النقدية أول المدة" : "Opening Cash"}</td>
+                  <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
+                    {formatLocalizedMoney(cashFlow.openingCash, isArabic, { minDecimals: 2 })}
+                  </td>
+                </tr>
+                {[
+                  {
+                    label: isArabic ? "التدفقات النقدية من الأنشطة التشغيلية" : "Operating Cash Flow",
+                    value: cashFlow.operatingCashFlow,
+                  },
+                  {
+                    label: isArabic ? "التدفقات النقدية من الأنشطة الاستثمارية" : "Investing Cash Flow",
+                    value: cashFlow.investingCashFlow,
+                  },
+                  {
+                    label: isArabic ? "التدفقات النقدية من الأنشطة التمويلية" : "Financing Cash Flow",
+                    value: cashFlow.financingCashFlow,
+                  },
+                ].map((row) => (
+                  <tr key={row.label}>
+                    <td style={{ textAlign: "start" }}>{row.label}</td>
+                    <td
+                      style={{
+                        textAlign: "end",
+                        fontWeight: 600,
+                        fontVariantNumeric: "tabular-nums",
+                        color: row.value > 0 ? "#15803d" : row.value < 0 ? "#b91c1c" : "#475569",
+                      }}
+                    >
+                      {formatLocalizedMoney(row.value, isArabic, { minDecimals: 2 })}
+                    </td>
+                  </tr>
+                ))}
+                <tr style={{ fontWeight: 700, background: "#f8fafc" }}>
+                  <td style={{ textAlign: "start" }}>{isArabic ? "صافي التغير في النقدية" : "Net Cash Change"}</td>
+                  <td
+                    style={{
+                      textAlign: "end",
+                      fontVariantNumeric: "tabular-nums",
+                      color: cashFlow.netCashChange > 0 ? "#15803d" : cashFlow.netCashChange < 0 ? "#b91c1c" : "#0f172a",
+                    }}
+                  >
+                    {formatLocalizedMoney(cashFlow.netCashChange, isArabic, { minDecimals: 2 })}
+                  </td>
+                </tr>
+                <tr style={{ fontWeight: 800, background: "#dcfce7", color: "#14532d" }}>
+                  <td style={{ textAlign: "start" }}>{isArabic ? "رصيد النقدية آخر المدة" : "Closing Cash"}</td>
+                  <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
+                    {formatLocalizedMoney(cashFlow.closingCash, isArabic, { minDecimals: 2 })}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

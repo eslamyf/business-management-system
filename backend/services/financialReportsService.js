@@ -53,7 +53,13 @@ async function getAccountStatement({
   if (fromDate || toDate) {
     periodMatch.entryDate = {};
     if (fromDate) periodMatch.entryDate.$gte = new Date(fromDate);
-    if (toDate) periodMatch.entryDate.$lte = new Date(toDate);
+    if (toDate) {
+      const endDate =
+        typeof toDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(toDate)
+          ? new Date(`${toDate}T23:59:59.999Z`)
+          : new Date(toDate);
+      periodMatch.entryDate.$lte = endDate;
+    }
   }
 
   const periodJournals = await JournalEntry.find(periodMatch)
@@ -259,7 +265,13 @@ async function getCashFlowStatement({ companyId, branchId = null, fromDate = nul
   if (fromDate || toDate) {
     periodMatch.entryDate = {};
     if (fromDate) periodMatch.entryDate.$gte = new Date(fromDate);
-    if (toDate) periodMatch.entryDate.$lte = new Date(toDate);
+    if (toDate) {
+      const endDate =
+        typeof toDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(toDate)
+          ? new Date(`${toDate}T23:59:59.999Z`)
+          : new Date(toDate);
+      periodMatch.entryDate.$lte = endDate;
+    }
   }
 
   const [cashAccounts, prior, journals] = await Promise.all([
