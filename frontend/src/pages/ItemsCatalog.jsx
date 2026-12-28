@@ -427,12 +427,40 @@ export default function ItemsCatalog() {
                 return (
                   <tr key={item.id || item._id || `item-${idx}`}>
                     <td>
-                      <strong>{item.name}</strong>
-                      {item.etaItemCode && (
-                        <div style={{ fontSize: 11, color: "#64748b" }}>
-                          ETA: {item.etaCodeType || "EGS"} / {item.etaItemCode}
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 8,
+                            background: "#f1f5f9",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            overflow: "hidden",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              loading="lazy"
+                              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                            />
+                          ) : (
+                            <AppIcon name="fa-solid fa-box" size={14} style={{ color: "#94a3b8" }} />
+                          )}
                         </div>
-                      )}
+                        <div>
+                          <strong>{item.name}</strong>
+                          {item.etaItemCode && (
+                            <div style={{ fontSize: 11, color: "#64748b" }}>
+                              ETA: {item.etaCodeType || "EGS"} / {item.etaItemCode}
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td>
                       <span
