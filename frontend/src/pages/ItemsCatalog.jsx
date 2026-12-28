@@ -23,6 +23,7 @@ const EMPTY_FORM = {
   vatRate: "14",
   etaCodeType: "EGS",
   etaItemCode: "",
+  imageUrl: "",
 };
 
 const UNIT_OPTIONS = [
@@ -131,6 +132,7 @@ export default function ItemsCatalog() {
       vatRate: String(item.vatRate ?? 14),
       etaCodeType: item.etaCodeType || "EGS",
       etaItemCode: item.etaItemCode || "",
+      imageUrl: item.imageUrl || "",
     });
     setShowModal(true);
   }
@@ -142,6 +144,32 @@ export default function ItemsCatalog() {
       unitCode: code,
       unitNameAr: found ? found.ar : p.unitNameAr,
     }));
+  }
+
+  function handleImageFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(ar ? "يرجى اختيار ملف صورة صالح." : "Please select a valid image file.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 360;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        setForm((p) => ({ ...p, imageUrl: dataUrl }));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
   }
 
   async function handleSubmit(e) {
@@ -168,6 +196,7 @@ export default function ItemsCatalog() {
       vatRate: form.taxable ? Number(form.vatRate || 0) : 0,
       etaCodeType: form.etaCodeType,
       etaItemCode: form.etaItemCode.trim(),
+      imageUrl: String(form.imageUrl || "").trim(),
     };
 
     setSubmitting(true);
@@ -654,6 +683,43 @@ export default function ItemsCatalog() {
                   onChange={(e) => setForm((p) => ({ ...p, etaItemCode: e.target.value }))}
                   placeholder="EG-123456789-001"
                 />
+              </div>
+              <div className="customer-form-group" style={{ margin: 0, gridColumn: "1 / -1" }}>
+                <label>{ar ? "صورة الصنف (تظهر في الكاشير والمنتجات)" : "Item Image (shown in POS & Products)"}</label>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                  {form.imageUrl && (
+                    <img
+                      src={form.imageUrl}
+                      alt={form.name || "Preview"}
+                      style={{
+                        width: 56,
+                        height: 56,
+                        objectFit: "cover",
+                        borderRadius: 10,
+                        border: "1px solid #cbd5e1",
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+                  <div style={{ flex: 1, minWidth: 180, display: "grid", gap: "6px" }}>
+                    <input type="file" accept="image/*" onChange={handleImageFileChange} style={{ fontSize: "0.82rem" }} />
+                    <input
+                      type="url"
+                      value={form.imageUrl}
+                      onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                      placeholder={ar ? "أو الصق رابط الصورة (URL)..." : "Or paste image URL..."}
+                    />
+                  </div>
+                  {form.imageUrl && (
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => setForm((p) => ({ ...p, imageUrl: "" }))}
+                    >
+                      {ar ? "حذف الصورة" : "Remove"}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

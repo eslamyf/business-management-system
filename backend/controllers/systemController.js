@@ -11,7 +11,7 @@ const { resolveUserPermissions, hasPermission } = require("../middleware/rbac");
 const { resolveCurrentCustomer } = require("./customerPortalController");
 
 const PUBLIC_PRODUCT_FIELDS =
-  "name itemType category price stock sku unitCode unitNameAr taxable vatRate createdAt";
+  "name itemType category price stock sku unitCode unitNameAr taxable vatRate imageUrl createdAt";
 
 const SETTINGS_CACHE_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 60_000;
 let cachedSettings = null;
