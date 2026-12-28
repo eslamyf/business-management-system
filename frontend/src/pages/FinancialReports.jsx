@@ -103,6 +103,47 @@ export default function FinancialReports() {
     [isArabic ? "الرصيد التراكمي" : "Running Balance"]: r.runningBalance,
   }));
 
+  const exportIncomeStmtRows = incomeStmt
+    ? [
+        ...incomeStmt.revenues.map((r) => ({
+          [isArabic ? "القسم" : "Section"]: isArabic ? "الإيرادات" : "Revenues",
+          [isArabic ? "الكود" : "Code"]: r.code,
+          [isArabic ? "الحساب" : "Account"]: isArabic ? r.nameAr : r.nameEn || r.nameAr,
+          [isArabic ? "القيمة" : "Amount"]: r.amount,
+        })),
+        {
+          [isArabic ? "القسم" : "Section"]: isArabic ? "الإيرادات" : "Revenues",
+          [isArabic ? "الكود" : "Code"]: "",
+          [isArabic ? "الحساب" : "Account"]: isArabic ? "إجمالي الإيرادات" : "Total Revenue",
+          [isArabic ? "القيمة" : "Amount"]: incomeStmt.totals.totalRevenue,
+        },
+        ...incomeStmt.cogs.map((r) => ({
+          [isArabic ? "القسم" : "Section"]: isArabic ? "تكلفة البضاعة المباعة" : "COGS",
+          [isArabic ? "الكود" : "Code"]: r.code,
+          [isArabic ? "الحساب" : "Account"]: isArabic ? r.nameAr : r.nameEn || r.nameAr,
+          [isArabic ? "القيمة" : "Amount"]: r.amount,
+        })),
+        {
+          [isArabic ? "القسم" : "Section"]: isArabic ? "ملخص" : "Summary",
+          [isArabic ? "الكود" : "Code"]: "",
+          [isArabic ? "الحساب" : "Account"]: isArabic ? "مجمل الربح" : "Gross Profit",
+          [isArabic ? "القيمة" : "Amount"]: incomeStmt.totals.grossProfit,
+        },
+        ...incomeStmt.operatingExpenses.map((r) => ({
+          [isArabic ? "القسم" : "Section"]: isArabic ? "المصروفات التشغيلية" : "Operating Expenses",
+          [isArabic ? "الكود" : "Code"]: r.code,
+          [isArabic ? "الحساب" : "Account"]: isArabic ? r.nameAr : r.nameEn || r.nameAr,
+          [isArabic ? "القيمة" : "Amount"]: r.amount,
+        })),
+        {
+          [isArabic ? "القسم" : "Section"]: isArabic ? "صافي النتيجة" : "Net Result",
+          [isArabic ? "الكود" : "Code"]: "",
+          [isArabic ? "الحساب" : "Account"]: isArabic ? "صافي الربح / (الخسارة)" : "Net Income / (Loss)",
+          [isArabic ? "القيمة" : "Amount"]: incomeStmt.totals.netIncome,
+        },
+      ]
+    : [];
+
   const exportCashFlowRows = cashFlow
     ? [
         {
@@ -339,31 +380,211 @@ export default function FinancialReports() {
       {/* TAB 2: INCOME STATEMENT */}
       {activeTab === "pl" && incomeStmt && (
         <div className="card" style={{ padding: "20px", textAlign: "start" }}>
-          <h2 style={{ marginTop: 0, marginBottom: "14px", fontSize: "1.2rem", fontWeight: 800, color: "#0f172a" }}>
-            {isArabic ? "قائمة الدخل (وفق معايير المحاسبة المصرية)" : "Income Statement (EAS)"}
-          </h2>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "12px",
+              marginBottom: "16px",
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 800, color: "#0f172a" }}>
+                {isArabic ? "قائمة الدخل" : "Income Statement"}
+              </h2>
+              <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+                {isArabic
+                  ? `وفق معايير المحاسبة المصرية (EAS) — للفترة من ${fromDate} إلى ${toDate}`
+                  : `Egyptian Accounting Standards (EAS) — ${fromDate} to ${toDate}`}
+              </p>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <span
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: "999px",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  background: incomeStmt.totals.netIncome >= 0 ? "#dcfce7" : "#fee2e2",
+                  color: incomeStmt.totals.netIncome >= 0 ? "#15803d" : "#b91c1c",
+                }}
+              >
+                {incomeStmt.totals.netIncome >= 0
+                  ? isArabic
+                    ? "✅ صافي ربح"
+                    : "✅ Net Profit"
+                  : isArabic
+                  ? "📉 صافي خسارة"
+                  : "📉 Net Loss"}
+              </span>
+              <ExportMenu
+                rows={exportIncomeStmtRows}
+                fileName={`Income-Statement-${fromDate}-to-${toDate}`}
+                title={isArabic ? "قائمة الدخل" : "Income Statement"}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
+              gap: "12px",
+              marginBottom: "18px",
+            }}
+          >
+            <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "12px", padding: "14px 16px" }}>
+              <div style={{ fontSize: "0.8rem", color: "#1d4ed8", fontWeight: 700 }}>
+                {isArabic ? "إجمالي الإيرادات" : "Total Revenue"}
+              </div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#1e3a8a", marginTop: "4px", fontVariantNumeric: "tabular-nums" }}>
+                {formatLocalizedMoney(incomeStmt.totals.totalRevenue, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+
+            <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "14px 16px" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>
+                {isArabic ? "تكلفة البضاعة المباعة" : "Total COGS"}
+              </div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", marginTop: "4px", fontVariantNumeric: "tabular-nums" }}>
+                {formatLocalizedMoney(incomeStmt.totals.totalCogs, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+
+            <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "14px 16px" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>
+                {isArabic ? "مجمل الربح" : "Gross Profit"}
+              </div>
+              <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", marginTop: "4px", fontVariantNumeric: "tabular-nums" }}>
+                {formatLocalizedMoney(incomeStmt.totals.grossProfit, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: incomeStmt.totals.netIncome >= 0 ? "#ecfdf5" : "#fef2f2",
+                border: `1px solid ${incomeStmt.totals.netIncome >= 0 ? "#bbf7d0" : "#fecaca"}`,
+                borderRadius: "12px",
+                padding: "14px 16px",
+              }}
+            >
+              <div style={{ fontSize: "0.8rem", color: incomeStmt.totals.netIncome >= 0 ? "#166534" : "#991b1b", fontWeight: 700 }}>
+                {isArabic ? "صافي الربح / (الخسارة)" : "Net Income / (Loss)"}
+              </div>
+              <div
+                style={{
+                  fontSize: "1.15rem",
+                  fontWeight: 800,
+                  color: incomeStmt.totals.netIncome >= 0 ? "#15803d" : "#b91c1c",
+                  marginTop: "4px",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {formatLocalizedMoney(incomeStmt.totals.netIncome, isArabic, { minDecimals: 2 })}
+              </div>
+            </div>
+          </div>
+
           <div className="table-responsive">
             <table className="data-table" style={{ minWidth: 0, width: "100%" }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "start" }}>{isArabic ? "البند / الحساب" : "Line Item / Account"}</th>
+                  <th style={{ textAlign: "end" }}>{isArabic ? "القيمة" : "Amount"}</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr style={{ background: "#f8fafc", fontWeight: 700 }}><td colSpan={2} style={{ textAlign: "start" }}>{isArabic ? "الإيرادات" : "Revenues"}</td></tr>
-                {incomeStmt.revenues.map((r) => (
-                  <tr key={r.code}><td style={{ textAlign: "start" }}>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td><td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}</td></tr>
-                ))}
-                <tr style={{ fontWeight: 700 }}><td style={{ textAlign: "start" }}>{isArabic ? "إجمالي الإيرادات" : "Total Revenue"}</td><td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatLocalizedMoney(incomeStmt.totals.totalRevenue, isArabic, { minDecimals: 2 })}</td></tr>
+                <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
+                  <td colSpan={2} style={{ textAlign: "start", color: "#334155", fontSize: "0.82rem" }}>
+                    {isArabic ? "الإيرادات" : "Revenues"}
+                  </td>
+                </tr>
+                {incomeStmt.revenues.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: "start", color: "#94a3b8", fontSize: "0.85rem" }}>
+                      {isArabic ? "لا توجد إيرادات مسجلة في هذه الفترة" : "No revenues recorded in this period"}
+                    </td>
+                  </tr>
+                ) : (
+                  incomeStmt.revenues.map((r) => (
+                    <tr key={r.code}>
+                      <td style={{ textAlign: "start" }}>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td>
+                      <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                        {formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+                <tr style={{ fontWeight: 700, background: "#f8fafc" }}>
+                  <td style={{ textAlign: "start" }}>{isArabic ? "إجمالي الإيرادات" : "Total Revenue"}</td>
+                  <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                    {formatLocalizedMoney(incomeStmt.totals.totalRevenue, isArabic, { minDecimals: 2 })}
+                  </td>
+                </tr>
 
-                <tr style={{ background: "#f8fafc", fontWeight: 700 }}><td colSpan={2} style={{ textAlign: "start" }}>{isArabic ? "تكلفة البضاعة المباعة (COGS)" : "Cost of Goods Sold"}</td></tr>
-                {incomeStmt.cogs.map((r) => (
-                  <tr key={r.code}><td style={{ textAlign: "start" }}>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td><td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}</td></tr>
-                ))}
-                <tr style={{ background: "#eff6ff", fontWeight: 700 }}><td style={{ textAlign: "start" }}>{isArabic ? "مجمل الربح (Gross Profit)" : "Gross Profit"}</td><td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatLocalizedMoney(incomeStmt.totals.grossProfit, isArabic, { minDecimals: 2 })}</td></tr>
+                <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
+                  <td colSpan={2} style={{ textAlign: "start", color: "#334155", fontSize: "0.82rem" }}>
+                    {isArabic ? "تكلفة البضاعة المباعة (COGS)" : "Cost of Goods Sold (COGS)"}
+                  </td>
+                </tr>
+                {incomeStmt.cogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: "start", color: "#94a3b8", fontSize: "0.85rem" }}>
+                      {isArabic ? "لا توجد تكلفة مبيعات مسجلة في هذه الفترة" : "No COGS recorded in this period"}
+                    </td>
+                  </tr>
+                ) : (
+                  incomeStmt.cogs.map((r) => (
+                    <tr key={r.code}>
+                      <td style={{ textAlign: "start" }}>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td>
+                      <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                        {formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+                <tr style={{ background: "#eff6ff", fontWeight: 700, color: "#1e3a8a" }}>
+                  <td style={{ textAlign: "start" }}>{isArabic ? "مجمل الربح (Gross Profit)" : "Gross Profit"}</td>
+                  <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                    {formatLocalizedMoney(incomeStmt.totals.grossProfit, isArabic, { minDecimals: 2 })}
+                  </td>
+                </tr>
 
-                <tr style={{ background: "#f8fafc", fontWeight: 700 }}><td colSpan={2} style={{ textAlign: "start" }}>{isArabic ? "المصروفات العمومية والتشغيلية" : "Operating Expenses"}</td></tr>
-                {incomeStmt.operatingExpenses.map((r) => (
-                  <tr key={r.code}><td style={{ textAlign: "start" }}>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td><td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}</td></tr>
-                ))}
-                <tr style={{ background: "#dcfce7", fontWeight: 800, fontSize: "1.02rem" }}>
+                <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
+                  <td colSpan={2} style={{ textAlign: "start", color: "#334155", fontSize: "0.82rem" }}>
+                    {isArabic ? "المصروفات العمومية والتشغيلية" : "Operating Expenses"}
+                  </td>
+                </tr>
+                {incomeStmt.operatingExpenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} style={{ textAlign: "start", color: "#94a3b8", fontSize: "0.85rem" }}>
+                      {isArabic ? "لا توجد مصروفات تشغيلية مسجلة في هذه الفترة" : "No operating expenses recorded in this period"}
+                    </td>
+                  </tr>
+                ) : (
+                  incomeStmt.operatingExpenses.map((r) => (
+                    <tr key={r.code}>
+                      <td style={{ textAlign: "start" }}>{r.code} — {isArabic ? r.nameAr : r.nameEn}</td>
+                      <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                        {formatLocalizedMoney(r.amount, isArabic, { minDecimals: 2 })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+                <tr
+                  style={{
+                    background: incomeStmt.totals.netIncome >= 0 ? "#dcfce7" : "#fee2e2",
+                    color: incomeStmt.totals.netIncome >= 0 ? "#14532d" : "#7f1d1d",
+                    fontWeight: 800,
+                    fontSize: "1.02rem",
+                  }}
+                >
                   <td style={{ textAlign: "start" }}>{isArabic ? "صافي الربح / (الخسارة)" : "Net Income / (Loss)"}</td>
-                  <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatLocalizedMoney(incomeStmt.totals.netIncome, isArabic, { minDecimals: 2 })}</td>
+                  <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                    {formatLocalizedMoney(incomeStmt.totals.netIncome, isArabic, { minDecimals: 2 })}
+                  </td>
                 </tr>
               </tbody>
             </table>
