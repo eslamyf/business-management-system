@@ -44,6 +44,13 @@ const ROUTE_META = {
     groupEn: "Finance",
     icon: "fa-solid fa-scale-balanced",
   },
+  "/chart-of-accounts": {
+    ar: "دليل الحسابات",
+    en: "Chart of Accounts",
+    groupAr: "المالية والمحاسبة",
+    groupEn: "Finance",
+    icon: "fa-solid fa-file-invoice-dollar",
+  },
   "/treasury": {
     ar: "الصندوق والبنوك والسندات",
     en: "Cash, Banks & Vouchers",
@@ -107,6 +114,13 @@ const ROUTE_META = {
     groupEn: "Sales & CRM",
     icon: "fa-solid fa-users",
   },
+  "/representatives": {
+    ar: "المناديب",
+    en: "Representatives",
+    groupAr: "البيع والعملاء",
+    groupEn: "Sales & CRM",
+    icon: "fa-solid fa-address-card",
+  },
   "/products": {
     ar: "الأصناف والمنتجات",
     en: "Products",
@@ -115,11 +129,11 @@ const ROUTE_META = {
     icon: "fa-solid fa-boxes-stacked",
   },
   "/items-catalog": {
-    ar: "بيانات الأصناف (خدمي / مخزوني)",
+    ar: "بيانات الأصناف (خدمي / مخزيني)",
     en: "Items Master",
     groupAr: "المخزن",
     groupEn: "Inventory",
-    icon: "fa-solid fa-address-card",
+    icon: "fa-solid fa-boxes-stacked",
   },
   "/sales": {
     ar: "فواتير البيع",
@@ -154,14 +168,14 @@ const ROUTE_META = {
     en: "Stock Additions",
     groupAr: "المخزن",
     groupEn: "Inventory",
-    icon: "fa-solid fa-arrow-down",
+    icon: "fa-solid fa-arrow-up",
   },
   "/stock-adjustments/out": {
     ar: "سندات التسوية بالخصم",
     en: "Stock Deductions",
     groupAr: "المخزن",
     groupEn: "Inventory",
-    icon: "fa-solid fa-arrow-up",
+    icon: "fa-solid fa-arrow-down",
   },
   "/expenses": {
     ar: "المصروفات وأذون الصرف",

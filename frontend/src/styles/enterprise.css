@@ -322,16 +322,18 @@ table th,
    ========================================================================== */
 
 .top-navbar {
-  background: var(--erp-surface);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--erp-border);
-  box-shadow: none;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
   padding: 10px 24px;
-  min-height: 60px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 40;
 }
 
@@ -466,9 +468,13 @@ table th,
 .user-profile-btn {
   background: var(--erp-surface);
   border: 1px solid var(--erp-border);
-  border-radius: var(--erp-radius-sm);
-  padding: 4px 10px;
-  height: 36px;
+  border-radius: 10px;
+  padding: 5px 12px;
+  min-height: 40px;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   box-shadow: none;
 }
 
@@ -478,13 +484,22 @@ table th,
 }
 
 .user-avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: 5px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   background: var(--erp-primary);
   color: #ffffff;
   font-size: 12px;
   font-weight: 800;
+  flex-shrink: 0;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.25;
 }
 
 .user-info h4 {
@@ -492,11 +507,17 @@ table th,
   font-weight: 700;
   color: var(--erp-text);
   margin: 0;
+  max-width: 155px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .user-info span {
   font-size: 10.5px;
   color: var(--erp-text-muted);
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 /* ==========================================================================
