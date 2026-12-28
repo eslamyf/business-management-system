@@ -416,7 +416,6 @@ export default function ChartOfAccounts() {
                   <select
                     style={{ textAlign: "start" }}
                     value={form.type}
-                    disabled={Boolean(editingAccount?.isSystem)}
                     onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
                   >
                     {ACCOUNT_TYPES.map((t) => (
@@ -474,24 +473,22 @@ export default function ChartOfAccounts() {
                     type="text"
                     style={{ textAlign: "start" }}
                     value={form.currency}
-                    disabled={Boolean(editingAccount?.isSystem)}
                     onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))}
                   />
                 </label>
 
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "18px", fontSize: "0.9rem" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "18px", fontSize: "0.9rem", cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={form.isPostable}
-                    disabled={Boolean(editingAccount?.isSystem)}
                     onChange={(e) => setForm((p) => ({ ...p, isPostable: e.target.checked }))}
                   />
                   <span>{ar ? "حساب فرعي قابل للترحيل" : "Postable leaf account"}</span>
                 </label>
               </div>
 
-              {editingAccount && !editingAccount.isSystem && (
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.9rem" }}>
+              {editingAccount && (
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.9rem", cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={form.isActive}

@@ -138,20 +138,29 @@ async function updateAccount(req, res, next) {
     if (req.body.nameAr !== undefined) account.nameAr = String(req.body.nameAr).trim();
     if (req.body.nameEn !== undefined) account.nameEn = String(req.body.nameEn).trim();
     if (req.body.notes !== undefined) account.notes = String(req.body.notes).trim();
-    if (!account.isSystem) {
-      if (req.body.type && Account.ACCOUNT_TYPES.includes(req.body.type)) {
-        account.type = req.body.type;
-        account.normalBalance = Account.defaultNormalBalance(req.body.type);
+    if (req.body.type && Account.ACCOUNT_TYPES.includes(req.body.type)) {
+      account.type = req.body.type;
+      account.normalBalance = Account.defaultNormalBalance(req.body.type);
+    }
+    if (req.body.currency !== undefined) {
+      account.currency = String(req.body.currency || "EGP").toUpperCase();
+    }
+    if (req.body.isPostable !== undefined) {
+      const nextPostable = Boolean(req.body.isPostable);
+      if (nextPostable && !account.isPostable) {
+        const hasChildren = await Account.exists({ companyId, parentId: account._id });
+        if (hasChildren) {
+          throw new AppError(
+            "Cannot make a parent account with child accounts postable",
+            400,
+            "ACCOUNT_HAS_CHILDREN"
+          );
+        }
       }
-      if (req.body.currency !== undefined) {
-        account.currency = String(req.body.currency || "EGP").toUpperCase();
-      }
-      if (req.body.isPostable !== undefined) {
-        account.isPostable = Boolean(req.body.isPostable);
-      }
-      if (req.body.isActive !== undefined) {
-        account.isActive = Boolean(req.body.isActive);
-      }
+      account.isPostable = nextPostable;
+    }
+    if (req.body.isActive !== undefined) {
+      account.isActive = Boolean(req.body.isActive);
     }
 
     await account.save();
