@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import { useAuth } from "../context/authContext";
@@ -9,6 +9,126 @@ import API from "../api/axios";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { canAccessRoute, getDefaultRouteForUser } from "../utils/permissions";
 import AppIcon from "../components/AppIcon";
+
+function LoginMotionBackground() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const handleResize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener("resize", handleResize);
+
+    const nodeCount = Math.min(54, Math.max(24, Math.floor((width * height) / 28000)));
+    const nodes = Array.from({ length: nodeCount }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: (Math.random() - 0.5) * 0.45,
+      r: 1.5 + Math.random() * 2.2,
+      alpha: 0.35 + Math.random() * 0.55,
+    }));
+
+    const orbs = [
+      { x: 0.2, y: 0.25, r: 280, color: "rgba(37, 99, 235, 0.24)", speed: 0.0005, phase: 0 },
+      { x: 0.8, y: 0.72, r: 320, color: "rgba(14, 165, 233, 0.20)", speed: 0.0004, phase: 2.1 },
+      { x: 0.5, y: 0.5, r: 240, color: "rgba(99, 102, 241, 0.16)", speed: 0.0006, phase: 4.2 },
+    ];
+
+    let frameId = 0;
+    let t = 0;
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      // Animated glowing aurora orbs
+      for (const orb of orbs) {
+        const cx = (orb.x + Math.sin(t * orb.speed + orb.phase) * 0.08) * width;
+        const cy = (orb.y + Math.cos(t * orb.speed * 1.2 + orb.phase) * 0.08) * height;
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, orb.r);
+        grad.addColorStop(0, orb.color);
+        grad.addColorStop(1, "rgba(11, 21, 40, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, orb.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flowing network nodes & lines
+      const maxDist = 145;
+      for (let i = 0; i < nodes.length; i += 1) {
+        const n = nodes[i];
+        if (!prefersReduced) {
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.x < 0 || n.x > width) n.vx *= -1;
+          if (n.y < 0 || n.y > height) n.vy *= -1;
+        }
+
+        for (let j = i + 1; j < nodes.length; j += 1) {
+          const m = nodes[j];
+          const dx = n.x - m.x;
+          const dy = n.y - m.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < maxDist) {
+            const lineAlpha = (1 - dist / maxDist) * 0.22;
+            ctx.strokeStyle = `rgba(96, 165, 250, ${lineAlpha.toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+          }
+        }
+
+        ctx.fillStyle = `rgba(147, 197, 253, ${n.alpha})`;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (!prefersReduced) {
+        t += 16;
+        frameId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    draw();
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (frameId) window.cancelAnimationFrame(frameId);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: 0,
+      }}
+    />
+  );
+}
 
 export default function Login() {
   const { login, isAuthenticated, user } = useAuth();
@@ -112,6 +232,7 @@ export default function Login() {
 
   return (
     <div className="auth-page" dir={ar ? "rtl" : "ltr"}>
+      <LoginMotionBackground />
       <div className="erp-auth-shell">
         <aside className="erp-auth-aside">
           <div>
