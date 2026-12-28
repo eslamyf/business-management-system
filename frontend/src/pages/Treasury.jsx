@@ -54,6 +54,7 @@ export default function Treasury() {
 
   // New Voucher Modal
   const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [voucherForm, setVoucherForm] = useState({
     voucherType: "PAYMENT",
@@ -204,6 +205,17 @@ export default function Treasury() {
       active = false;
     };
   }, [fetchAll, isArabic, toast]);
+
+  const filteredGlAccounts = useMemo(() => {
+    const q = accountSearch.trim().toLowerCase();
+    if (!q) return glAccounts;
+    return glAccounts.filter(
+      (a) =>
+        String(a.code || "").toLowerCase().includes(q) ||
+        String(a.nameAr || "").toLowerCase().includes(q) ||
+        String(a.nameEn || "").toLowerCase().includes(q)
+    );
+  }, [accountSearch, glAccounts]);
 
   const voucherTotal = useMemo(
     () => voucherForm.lines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0),
@@ -694,46 +706,119 @@ export default function Treasury() {
       {/* MODAL: CREATE VOUCHER (Section 5.5) */}
       {showVoucherModal && (
         <div className="customer-modal-overlay" role="dialog" aria-modal="true">
-          <div className="customer-modal-card" style={{ maxWidth: "820px", width: "95%" }}>
-            <div className="customer-modal-header">
-              <h2>
-                {voucherForm.voucherType === "RECEIPT"
-                  ? isArabic ? "سند قبض جديد" : "New Receipt Voucher"
-                  : isArabic ? "سند صرف جديد" : "New Payment Voucher"}
-              </h2>
-              <button type="button" className="customer-modal-close" onClick={() => setShowVoucherModal(false)}>×</button>
+          <div
+            className="customer-modal-card"
+            style={{ maxWidth: "1080px", width: "96%", maxHeight: "92vh", overflowY: "auto", textAlign: "start" }}
+          >
+            <div className="customer-modal-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+              <div>
+                <h2 style={{ margin: 0 }}>
+                  {voucherForm.voucherType === "RECEIPT"
+                    ? isArabic ? "إضافة سند قبض جديد" : "New Receipt Voucher"
+                    : isArabic ? "إضافة سند صرف جديد" : "New Payment Voucher"}
+                </h2>
+                <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "#64748b" }}>
+                  {isArabic
+                    ? "اختر الحسابات من دليل الحسابات (جميع الحسابات) وحدد حساب الصندوق / البنك / الكاشير المقابل."
+                    : "Select accounts from the Chart of Accounts and link the Safe / Bank / Cashier account."}
+                </p>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <span
+                  style={{
+                    padding: "5px 12px",
+                    borderRadius: "999px",
+                    fontSize: "0.8rem",
+                    fontWeight: 700,
+                    background: voucherTotal > 0 ? "#dcfce7" : "#fef3c7",
+                    color: voucherTotal > 0 ? "#15803d" : "#b45309",
+                  }}
+                >
+                  {voucherTotal > 0
+                    ? isArabic ? "✅ القيد المحاسبي متزن" : "✅ Balanced"
+                    : isArabic ? "⚠️ أدخل المبلغ ليتزن القيد" : "⚠️ Enter amount"}
+                </span>
+                <button type="button" className="customer-modal-close" onClick={() => setShowVoucherModal(false)}>×</button>
+              </div>
             </div>
 
             <form onSubmit={(e) => handleSaveVoucher(e, false)} style={{ padding: "16px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px" }}>
+              {/* Top Info Strip */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                  gap: "10px",
+                  marginBottom: "14px",
+                  padding: "12px",
+                  borderRadius: "12px",
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                }}
+              >
                 <div>
-                  <label>{isArabic ? "التاريخ" : "Date"}</label>
-                  <input type="date" className="form-input" required value={voucherForm.voucherDate} onChange={(e) => setVoucherForm((p) => ({ ...p, voucherDate: e.target.value }))} />
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>
+                    {isArabic ? "الشركة" : "Company"}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    disabled
+                    value={company?.nameAr || (isArabic ? "الشركة الرئيسية" : "Main Company")}
+                  />
                 </div>
                 <div>
-                  <label>{isArabic ? "طريقة الدفع" : "Payment Method"}</label>
-                  <select className="form-input" value={voucherForm.paymentMethod} onChange={(e) => setVoucherForm((p) => ({ ...p, paymentMethod: e.target.value }))}>
-                    {PAYMENT_METHODS.map((m) => (
-                      <option key={m.id} value={m.id}>{isArabic ? m.ar : m.en}</option>
-                    ))}
-                  </select>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>
+                    {isArabic ? "رقم السند" : "Voucher #"}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    disabled
+                    value={isArabic ? "تلقائي عند الحفظ" : "Auto-generated"}
+                  />
                 </div>
                 <div>
-                  <label>{isArabic ? "الصندوق / البنك" : "Safe / Bank"}</label>
-                  <select className="form-input" required value={voucherForm.treasuryAccountId} onChange={(e) => setVoucherForm((p) => ({ ...p, treasuryAccountId: e.target.value }))}>
-                    {treasuryAccounts.map((t) => (
-                      <option key={t.id} value={t.id}>{isArabic ? t.nameAr : t.nameEn || t.nameAr}</option>
-                    ))}
-                  </select>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>
+                    {isArabic ? "التاريخ *" : "Date *"}
+                  </label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    required
+                    value={voucherForm.voucherDate}
+                    onChange={(e) => setVoucherForm((p) => ({ ...p, voucherDate: e.target.value }))}
+                  />
                 </div>
                 <div>
-                  <label>{isArabic ? "اسم المستفيد / الطرف" : "Beneficiary / Party"}</label>
-                  <input type="text" className="form-input" value={voucherForm.beneficiaryName} onChange={(e) => setVoucherForm((p) => ({ ...p, beneficiaryName: e.target.value }))} />
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>
+                    {isArabic ? "اسم المستفيد / الطرف" : "Beneficiary / Party"}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder={isArabic ? "عميل / مورد / موظف..." : "Customer / Supplier..."}
+                    value={voucherForm.beneficiaryName}
+                    onChange={(e) => setVoucherForm((p) => ({ ...p, beneficiaryName: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>
+                    {isArabic ? "البيان العام *" : "Description *"}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    required
+                    placeholder={isArabic ? "وصف السند..." : "Voucher description..."}
+                    value={voucherForm.description}
+                    onChange={(e) => setVoucherForm((p) => ({ ...p, description: e.target.value }))}
+                  />
                 </div>
               </div>
 
               {voucherForm.paymentMethod === "CHECK" && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px", background: "#f8fafc", padding: "10px", borderRadius: "8px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px", background: "#fffbeb", border: "1px solid #fde68a", padding: "10px", borderRadius: "10px" }}>
                   <div>
                     <label>{isArabic ? "رقم الشيك *" : "Check Number *"}</label>
                     <input type="text" className="form-input" required value={voucherForm.checkNumber} onChange={(e) => setVoucherForm((p) => ({ ...p, checkNumber: e.target.value }))} />
@@ -750,7 +835,7 @@ export default function Treasury() {
               )}
 
               {(voucherForm.paymentMethod === "BANK_TRANSFER" || voucherForm.paymentMethod === "INSTAPAY") && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px", background: "#f8fafc", padding: "10px", borderRadius: "8px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px", background: "#eff6ff", border: "1px solid #bfdbfe", padding: "10px", borderRadius: "10px" }}>
                   <div>
                     <label>{isArabic ? "رقم مرجع الحوالة" : "Transfer Reference"}</label>
                     <input type="text" className="form-input" value={voucherForm.bankReference} onChange={(e) => setVoucherForm((p) => ({ ...p, bankReference: e.target.value }))} />
@@ -762,106 +847,273 @@ export default function Treasury() {
                 </div>
               )}
 
-              <div style={{ marginBottom: "12px" }}>
-                <label>{isArabic ? "البيان العام" : "Description"}</label>
-                <input type="text" className="form-input" required value={voucherForm.description} onChange={(e) => setVoucherForm((p) => ({ ...p, description: e.target.value }))} />
+              {/* Quick Filter across ALL accounts */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "10px" }}>
+                <strong style={{ fontSize: "0.92rem", color: "#0f172a" }}>
+                  {isArabic ? "بنود الحسابات (جميع الحسابات)" : "Account Lines (All Accounts)"}
+                </strong>
+                <input
+                  type="search"
+                  className="form-input"
+                  style={{ width: "320px", maxWidth: "100%" }}
+                  placeholder={isArabic ? "ابحث باسم أو رقم الحساب (عميل - مورد - مصروف...)..." : "Search account by name or code..."}
+                  value={accountSearch}
+                  onChange={(e) => setAccountSearch(e.target.value)}
+                />
               </div>
 
               <div className="table-responsive" style={{ marginBottom: "12px" }}>
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>{isArabic ? "الحساب المقابل" : "Account"}</th>
-                      <th>{isArabic ? "البيان" : "Line Note"}</th>
-                      <th>{isArabic ? "مرجع فاتورة" : "Invoice Ref"}</th>
-                      <th>{isArabic ? "المبلغ" : "Amount"}</th>
-                      <th />
+                      <th style={{ width: "52px" }}>{isArabic ? "سطر" : "#"}</th>
+                      <th style={{ width: "110px" }}>{isArabic ? "رقم الحساب" : "Code"}</th>
+                      <th style={{ minWidth: "240px" }}>{isArabic ? "اسم الحساب (جميع الحسابات)" : "Account Name"}</th>
+                      <th style={{ width: "120px" }}>{isArabic ? "مدين" : "Debit"}</th>
+                      <th style={{ width: "120px" }}>{isArabic ? "دائن" : "Credit"}</th>
+                      <th style={{ minWidth: "160px" }}>{isArabic ? "البيان" : "Line Note"}</th>
+                      <th style={{ width: "130px" }}>{isArabic ? "مرجع فاتورة" : "Invoice Ref"}</th>
+                      <th style={{ width: "52px" }} />
                     </tr>
                   </thead>
                   <tbody>
-                    {voucherForm.lines.map((line, idx) => (
-                      <tr key={idx}>
-                        <td>
-                          <select
-                            className="form-input"
-                            required
-                            value={line.accountId}
-                            onChange={(e) =>
-                              setVoucherForm((p) => ({
-                                ...p,
-                                lines: p.lines.map((l, i) => (i === idx ? { ...l, accountId: e.target.value } : l)),
-                              }))
-                            }
-                          >
-                            <option value="">{isArabic ? "اختر الحساب..." : "Select account..."}</option>
-                            {glAccounts.map((a) => (
-                              <option key={a.id} value={a.id}>{a.code} — {isArabic ? a.nameAr : a.nameEn || a.nameAr}</option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            className="form-input"
-                            value={line.description}
-                            onChange={(e) =>
-                              setVoucherForm((p) => ({
-                                ...p,
-                                lines: p.lines.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l)),
-                              }))
-                            }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            className="form-input"
-                            value={line.invoiceRef}
-                            onChange={(e) =>
-                              setVoucherForm((p) => ({
-                                ...p,
-                                lines: p.lines.map((l, i) => (i === idx ? { ...l, invoiceRef: e.target.value } : l)),
-                              }))
-                            }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            required
-                            className="form-input"
-                            value={line.amount}
-                            onChange={(e) =>
-                              setVoucherForm((p) => ({
-                                ...p,
-                                lines: p.lines.map((l, i) => (i === idx ? { ...l, amount: e.target.value } : l)),
-                              }))
-                            }
-                          />
-                        </td>
-                        <td>
-                          {voucherForm.lines.length > 1 && (
-                            <button type="button" className="pagination-btn" onClick={() => setVoucherForm((p) => ({ ...p, lines: p.lines.filter((_, i) => i !== idx) }))}>×</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {voucherForm.lines.map((line, idx) => {
+                      const selectedAcc = glAccounts.find((a) => String(a.id) === String(line.accountId));
+                      const isReceipt = voucherForm.voucherType === "RECEIPT";
+                      const amt = Number(line.amount) || 0;
+                      return (
+                        <tr key={idx}>
+                          <td style={{ fontWeight: 700, color: "#64748b" }}>{idx + 1}</td>
+                          <td style={{ fontFamily: "monospace", fontWeight: 700, color: "#1d4ed8" }}>
+                            {selectedAcc ? selectedAcc.code : "—"}
+                          </td>
+                          <td>
+                            <select
+                              className="form-input"
+                              required
+                              value={line.accountId}
+                              onChange={(e) =>
+                                setVoucherForm((p) => ({
+                                  ...p,
+                                  lines: p.lines.map((l, i) => (i === idx ? { ...l, accountId: e.target.value } : l)),
+                                }))
+                              }
+                            >
+                              <option value="">{isArabic ? "اختر الحساب (جميع الحسابات)..." : "Select account..."}</option>
+                              {(filteredGlAccounts.length > 0 ? filteredGlAccounts : glAccounts).map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  {a.code} — {isArabic ? a.nameAr : a.nameEn || a.nameAr}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            {isReceipt ? (
+                              <input type="text" className="form-input" disabled value="0.00" style={{ background: "#f8fafc", color: "#94a3b8", textAlign: "end" }} />
+                            ) : (
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                required
+                                className="form-input"
+                                style={{ textAlign: "end" }}
+                                value={line.amount}
+                                onChange={(e) =>
+                                  setVoucherForm((p) => ({
+                                    ...p,
+                                    lines: p.lines.map((l, i) => (i === idx ? { ...l, amount: e.target.value } : l)),
+                                  }))
+                                }
+                              />
+                            )}
+                          </td>
+                          <td>
+                            {!isReceipt ? (
+                              <input type="text" className="form-input" disabled value="0.00" style={{ background: "#f8fafc", color: "#94a3b8", textAlign: "end" }} />
+                            ) : (
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                required
+                                className="form-input"
+                                style={{ textAlign: "end" }}
+                                value={line.amount}
+                                onChange={(e) =>
+                                  setVoucherForm((p) => ({
+                                    ...p,
+                                    lines: p.lines.map((l, i) => (i === idx ? { ...l, amount: e.target.value } : l)),
+                                  }))
+                                }
+                              />
+                            )}
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              className="form-input"
+                              placeholder={isArabic ? "بيان السطر..." : "Note..."}
+                              value={line.description}
+                              onChange={(e) =>
+                                setVoucherForm((p) => ({
+                                  ...p,
+                                  lines: p.lines.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l)),
+                                }))
+                              }
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              className="form-input"
+                              placeholder="INV-..."
+                              value={line.invoiceRef}
+                              onChange={(e) =>
+                                setVoucherForm((p) => ({
+                                  ...p,
+                                  lines: p.lines.map((l, i) => (i === idx ? { ...l, invoiceRef: e.target.value } : l)),
+                                }))
+                              }
+                            />
+                          </td>
+                          <td>
+                            {voucherForm.lines.length > 1 && (
+                              <button
+                                type="button"
+                                className="pagination-btn"
+                                style={{ color: "#b91c1c", borderColor: "#fecaca" }}
+                                onClick={() => setVoucherForm((p) => ({ ...p, lines: p.lines.filter((_, i) => i !== idx) }))}
+                                title={isArabic ? "حذف السطر" : "Remove line"}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {/* Add Line + Subtotals Row */}
+                    <tr style={{ background: "#f8fafc", fontWeight: 700 }}>
+                      <td colSpan={3}>
+                        <button
+                          type="button"
+                          className="primary-btn"
+                          style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+                          onClick={() => setVoucherForm((p) => ({ ...p, lines: [...p.lines, createEmptyLine()] }))}
+                        >
+                          + {isArabic ? "إضافة سطر" : "Add Line"}
+                        </button>
+                      </td>
+                      <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
+                        {voucherForm.voucherType === "PAYMENT" ? formatLocalizedMoney(voucherTotal, isArabic, { minDecimals: 2 }) : "0.00"}
+                      </td>
+                      <td style={{ textAlign: "end", fontVariantNumeric: "tabular-nums" }}>
+                        {voucherForm.voucherType === "RECEIPT" ? formatLocalizedMoney(voucherTotal, isArabic, { minDecimals: 2 }) : "0.00"}
+                      </td>
+                      <td colSpan={3} style={{ color: "#64748b", fontSize: "0.82rem" }}>
+                        {isArabic ? "إجمالي بنود الحسابات" : "Account Lines Total"}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-                <button type="button" className="pagination-btn" onClick={() => setVoucherForm((p) => ({ ...p, lines: [...p.lines, createEmptyLine()] }))}>
-                  + {isArabic ? "إضافة سطر" : "Add Line"}
-                </button>
-                <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>
-                  {isArabic ? "الإجمالي:" : "Total:"} {formatLocalizedMoney(voucherTotal, isArabic, { minDecimals: 2 })}
+              {/* Counter Account Row: Safe / Bank / Cashier Account */}
+              <div
+                style={{
+                  padding: "14px",
+                  borderRadius: "12px",
+                  background: "#eff6ff",
+                  border: "1px solid #bfdbfe",
+                  marginBottom: "14px",
+                }}
+              >
+                <div style={{ fontWeight: 800, color: "#1e3a8a", fontSize: "0.9rem", marginBottom: "10px" }}>
+                  {voucherForm.voucherType === "RECEIPT"
+                    ? isArabic ? "إضافة حساب مدين (حساب الصندوق / البنك / الكاشير)" : "Debit Account (Safe / Bank / Cashier)"
+                    : isArabic ? "إضافة حساب دائن (حساب الصندوق / البنك / الكاشير)" : "Credit Account (Safe / Bank / Cashier)"}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px", alignItems: "end" }}>
+                  <div>
+                    <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1e3a8a" }}>
+                      {isArabic ? "حساب الكاشير / الصندوق / البنك *" : "Cashier / Safe / Bank *"}
+                    </label>
+                    <select
+                      className="form-input"
+                      required
+                      value={voucherForm.treasuryAccountId}
+                      onChange={(e) => setVoucherForm((p) => ({ ...p, treasuryAccountId: e.target.value }))}
+                    >
+                      {treasuryAccounts.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {isArabic ? t.nameAr : t.nameEn || t.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1e3a8a" }}>
+                      {isArabic ? "نوع السند / طريقة الدفع" : "Payment Method"}
+                    </label>
+                    <select
+                      className="form-input"
+                      value={voucherForm.paymentMethod}
+                      onChange={(e) => setVoucherForm((p) => ({ ...p, paymentMethod: e.target.value }))}
+                    >
+                      {PAYMENT_METHODS.map((m) => (
+                        <option key={m.id} value={m.id}>{isArabic ? m.ar : m.en}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1e3a8a" }}>
+                      {voucherForm.voucherType === "RECEIPT"
+                        ? isArabic ? "المبلغ (مدين)" : "Amount (Debit)"
+                        : isArabic ? "المبلغ (دائن)" : "Amount (Credit)"}
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      disabled
+                      style={{ fontWeight: 800, color: "#15803d", background: "#ffffff", textAlign: "end" }}
+                      value={formatLocalizedMoney(voucherTotal, isArabic, { minDecimals: 2 })}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }}>
+              {/* Bottom 3-Card Balance Summary */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                  gap: "10px",
+                  marginBottom: "16px",
+                }}
+              >
+                <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "10px 14px", textAlign: "center" }}>
+                  <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>{isArabic ? "مدين" : "Debit"}</div>
+                  <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", marginTop: "2px", fontVariantNumeric: "tabular-nums" }}>
+                    {formatLocalizedMoney(voucherTotal, isArabic, { minDecimals: 2 })}
+                  </div>
+                </div>
+                <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "10px 14px", textAlign: "center" }}>
+                  <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>{isArabic ? "دائن" : "Credit"}</div>
+                  <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", marginTop: "2px", fontVariantNumeric: "tabular-nums" }}>
+                    {formatLocalizedMoney(voucherTotal, isArabic, { minDecimals: 2 })}
+                  </div>
+                </div>
+                <div style={{ background: "#ecfdf5", border: "1px solid #bbf7d0", borderRadius: "10px", padding: "10px 14px", textAlign: "center" }}>
+                  <div style={{ fontSize: "0.78rem", color: "#15803d", fontWeight: 700 }}>{isArabic ? "رصيد (الفرق)" : "Balance Diff"}</div>
+                  <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#15803d", marginTop: "2px", fontVariantNumeric: "tabular-nums" }}>
+                    {formatLocalizedMoney(0, isArabic, { minDecimals: 2 })}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
                 <button type="button" className="pagination-btn" onClick={() => setShowVoucherModal(false)}>
                   {isArabic ? "إلغاء" : "Cancel"}
                 </button>
