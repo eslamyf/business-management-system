@@ -88,7 +88,7 @@ export default function ItemsCatalog() {
         [ar ? "النوع" : "Type"]:
           (i.itemType || "stock") === "service"
             ? ar ? "خدمي" : "Service"
-            : ar ? "مخزوني" : "Inventory",
+            : ar ? "مخزيني" : "Inventory",
         [ar ? "التصنيف" : "Category"]: i.category || "—",
         SKU: i.sku || "—",
         [ar ? "الباركود" : "Barcode"]: i.barcode || "—",
@@ -239,10 +239,10 @@ export default function ItemsCatalog() {
           <span className="dashboard-eyebrow">
             {ar ? "إدارة المخزون · دليل الأصناف" : "INVENTORY · ITEMS MASTER"}
           </span>
-          <h1>{ar ? "بيانات الأصناف (خدمي / مخزوني)" : "Items Master (Stock & Services)"}</h1>
+          <h1>{ar ? "بيانات الأصناف (خدمي / مخزيني)" : "Items Master (Stock & Services)"}</h1>
           <p>
             {ar
-              ? "إدارة شاملة للأصناف المخزونية والخدمية، الباركود، الوحدات، الأسعار، الضرائب وأكواد ETA."
+              ? "إدارة شاملة للأصناف المخزينية والخدمية، الباركود، الوحدات، الأسعار، الضرائب وأكواد ETA."
               : "Manage inventory and service items, barcodes, units, pricing, VAT, and ETA codes."}
           </p>
         </div>
@@ -267,7 +267,7 @@ export default function ItemsCatalog() {
             onClick={() => openAddModal("stock")}
           >
             <AppIcon name="fa-solid fa-plus" size={14} />
-            <span>{ar ? "صنف مخزوني جديد" : "New Stock Item"}</span>
+            <span>{ar ? "صنف مخزيني جديد" : "New Stock Item"}</span>
           </button>
         </div>
       </div>
@@ -295,7 +295,7 @@ export default function ItemsCatalog() {
             <AppIcon name="fa-solid fa-box" size={16} />
           </div>
           <div>
-            <span>{ar ? "أصناف مخزونية" : "Stock Items"}</span>
+            <span>{ar ? "أصناف مخزينية" : "Stock Items"}</span>
             <h2>{counts.stock}</h2>
           </div>
         </div>
@@ -335,7 +335,7 @@ export default function ItemsCatalog() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {[
             { id: "all", label: ar ? `الكل (${counts.total})` : `All (${counts.total})` },
-            { id: "stock", label: ar ? `أصناف مخزونية (${counts.stock})` : `Stock (${counts.stock})` },
+            { id: "stock", label: ar ? `أصناف مخزينية (${counts.stock})` : `Stock (${counts.stock})` },
             { id: "service", label: ar ? `أصناف خدمية (${counts.service})` : `Services (${counts.service})` },
           ].map((t) => (
             <button
@@ -470,7 +470,7 @@ export default function ItemsCatalog() {
                           color: isService ? "#6d28d9" : "#15803d",
                         }}
                       >
-                        {isService ? (ar ? "خدمي" : "Service") : ar ? "مخزوني" : "Stock"}
+                        {isService ? (ar ? "خدمي" : "Service") : ar ? "مخزيني" : "Stock"}
                       </span>
                     </td>
                     <td>{item.category || "—"}</td>
@@ -554,7 +554,7 @@ export default function ItemsCatalog() {
                   ? ar ? "تعديل بيانات الصنف" : "Edit Item"
                   : isServiceForm
                     ? ar ? "إضافة صنف خدمي جديد" : "New Service Item"
-                    : ar ? "إضافة صنف مخزوني جديد" : "New Stock Item"}
+                    : ar ? "إضافة صنف مخزيني جديد" : "New Stock Item"}
               </h3>
               <button type="button" className="pagination-btn" onClick={() => setShowModal(false)}>
                 <AppIcon name="fa-solid fa-xmark" size={15} />
@@ -569,7 +569,7 @@ export default function ItemsCatalog() {
                   value={form.itemType}
                   onChange={(e) => setForm((p) => ({ ...p, itemType: e.target.value }))}
                 >
-                  <option value="stock">{ar ? "صنف مخزوني (بكمية ورصيد)" : "Inventory (Stock)"}</option>
+                  <option value="stock">{ar ? "صنف مخزيني (بكمية ورصيد)" : "Inventory (Stock)"}</option>
                   <option value="service">{ar ? "صنف خدمي (بدون مخزون)" : "Service (Non-stock)"}</option>
                 </select>
               </div>
