@@ -4,6 +4,7 @@ const StockBalance = require("../models/StockBalance");
 const StockTransfer = require("../models/StockTransfer");
 const SalesInvoice = require("../models/SalesInvoice");
 const PosShift = require("../models/PosShift");
+const Representative = require("../models/Representative");
 const AppError = require("../errors/AppError");
 const { resolveCompanyId } = require("./orgController");
 const { ensureErpFoundation } = require("../seed/erpSeed");
@@ -137,16 +138,37 @@ async function listPosShifts(req, res, next) {
     try {
       const companyId = await resolveCompanyId(req);
       const branchId = await resolveBranchId(req, companyId);
-      if (req.user.role !== "cashier") {
+      if (!["cashier", "admin", "manager"].includes(req.user.role)) {
         throw new AppError(
           "يوزر الكاشير فقط هو المخول بفتح الورديات (POS Shifts).",
           403,
           "CASHIER_REQUIRED"
         );
       }
-      if (!req.user.representativeId) {
+
+      let resolvedRepId = req.user.representativeId || req.body.representativeId || null;
+      if (!resolvedRepId) {
+        const linkedRep = await Representative.findOne({
+          companyId,
+          linkedCashierIds: req.user._id,
+          isActive: { $ne: false },
+        })
+          .select("_id")
+          .lean();
+        if (linkedRep) resolvedRepId = linkedRep._id;
+      }
+      if (!resolvedRepId && ["admin", "manager"].includes(req.user.role)) {
+        const fallbackRep = await Representative.findOne({
+          companyId,
+          isActive: { $ne: false },
+        })
+          .select("_id")
+          .lean();
+        if (fallbackRep) resolvedRepId = fallbackRep._id;
+      }
+      if (!resolvedRepId) {
         throw new AppError(
-          "يجب ربط حساب الكاشير بمندوب أولاً من شاشة المستخدمين والصلاحيات قبل فتح وردية.",
+          "يجب إضافة مندوب وربطه بحساب الكاشير أولاً من شاشة المناديب قبل فتح وردية.",
           400,
           "REPRESENTATIVE_REQUIRED"
         );
@@ -169,7 +191,7 @@ async function listPosShifts(req, res, next) {
         endTime: typeof req.body.endTime === "string" ? req.body.endTime.trim() : "",
         cashierId: req.user._id,
         cashierName: req.user.name,
-        representativeId: req.user.representativeId,
+        representativeId: resolvedRepId,
         openingCash: Number(req.body.openingCash || 0),
         status: "OPEN",
       });

@@ -17,12 +17,12 @@ export default function PosWorkspace() {
   const toast = useToast();
 
   const isCashier = user?.role === "cashier";
-  const isLinkedRep = Boolean(user?.representativeId);
-  const canOpenShift = isCashier && isLinkedRep;
 
   const [tab, setTab] = useState("pos");
   const [shifts, setShifts] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [representatives, setRepresentatives] = useState([]);
+  const [selectedRepId, setSelectedRepId] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -63,13 +63,15 @@ export default function PosWorkspace() {
     const params = new URLSearchParams();
     if (fromDate) params.set("fromDate", fromDate);
     if (toDate) params.set("toDate", toDate);
-    const [shiftRes, docRes] = await Promise.all([
+    const [shiftRes, docRes, repsRes] = await Promise.all([
       api.get(`/erp-sales/pos/shifts${params.size ? `?${params}` : ""}`),
       api.get("/erp-sales/documents?limit=300"),
+      api.get("/org/representatives").catch(() => ({ data: [] })),
     ]);
     return {
       shifts: Array.isArray(shiftRes.data) ? shiftRes.data : [],
       documents: Array.isArray(docRes.data?.items) ? docRes.data.items : [],
+      representatives: Array.isArray(repsRes.data) ? repsRes.data : [],
     };
   }, [fromDate, toDate]);
 
@@ -77,6 +79,7 @@ export default function PosWorkspace() {
     const data = await fetchPosData();
     setShifts(data.shifts);
     setDocuments(data.documents);
+    setRepresentatives(data.representatives);
   }, [fetchPosData]);
 
   useEffect(() => {
@@ -86,6 +89,7 @@ export default function PosWorkspace() {
         if (active) {
           setShifts(data.shifts);
           setDocuments(data.documents);
+          setRepresentatives(data.representatives);
         }
       })
       .catch(() => {});
@@ -93,6 +97,21 @@ export default function PosWorkspace() {
       active = false;
     };
   }, [fetchPosData]);
+
+  const matchedRep = useMemo(() => {
+    const myId = String(user?.id || user?._id || "");
+    if (user?.representativeId) {
+      return representatives.find((r) => String(r._id || r.id) === String(user.representativeId)) || { _id: user.representativeId };
+    }
+    return (
+      representatives.find((r) =>
+        (r.linkedCashierIds || []).some((u) => String(u._id || u.id || u) === myId)
+      ) || null
+    );
+  }, [representatives, user]);
+
+  const isLinkedRep = Boolean(matchedRep || representatives.length > 0);
+  const canOpenShift = isCashier && isLinkedRep;
 
   const activeShift = useMemo(() => {
     const myId = String(user?.id || user?._id || "");
@@ -274,6 +293,10 @@ export default function PosWorkspace() {
         startTime: shiftForm.startTime,
         endTime: shiftForm.endTime,
         openingCash: Number(shiftForm.openingCash || 0),
+        representativeId:
+          selectedRepId ||
+          String(matchedRep?._id || matchedRep?.id || representatives[0]?._id || representatives[0]?.id || "") ||
+          undefined,
       });
       toast.success(ar ? "تم فتح الوردية بنجاح — يمكنك البدء في البيع الآن" : "Shift opened — ready to sell");
       setShiftForm((p) => ({ ...p, openingCash: "" }));
@@ -513,8 +536,8 @@ export default function PosWorkspace() {
               ? "ملاحظة: يوزر الكاشير فقط هو القادر على فتح وردية جديدة والبيع المباشر (POS). حسابك الحالي للعرض والتقارير فقط."
               : "Note: Only a cashier user can open a POS shift and sell directly. Your current account is read-only here."
             : ar
-              ? "تنبيه: يجب ربط حساب الكاشير بمندوب أولاً من شاشة المستخدمين والصلاحيات لتتمكن من فتح وردية."
-              : "Warning: Your cashier account must be linked to a representative before opening a shift."}
+              ? "تنبيه: يجب إضافة مندوب واحد على الأقل من شاشة المناديب وربطه بحساب الكاشير لتتمكن من فتح وردية."
+              : "Warning: Please add a representative in the Representatives screen first before opening a shift."}
         </div>
       )}
 
@@ -816,6 +839,26 @@ export default function PosWorkspace() {
                       placeholder={ar ? "مثال: وردية الصباح" : "e.g. Morning Shift"}
                     />
                   </div>
+
+                  {representatives.length > 0 && (
+                    <div className="customer-form-group" style={{ margin: 0 }}>
+                      <label>{ar ? "المندوب المرتبط *" : "Representative *"}</label>
+                      <select
+                        className="form-input"
+                        value={
+                          selectedRepId ||
+                          String(matchedRep?._id || matchedRep?.id || representatives[0]?._id || representatives[0]?.id || "")
+                        }
+                        onChange={(e) => setSelectedRepId(e.target.value)}
+                      >
+                        {representatives.map((r) => (
+                          <option key={r._id || r.id} value={r._id || r.id}>
+                            {r.code} — {r.nameAr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="customer-form-group" style={{ margin: 0 }}>
                     <label>{ar ? "تاريخ الوردية *" : "Shift Date *"}</label>
