@@ -9,6 +9,9 @@ const representativeSchema = new mongoose.Schema(
     nameEn: { type: String, trim: true, default: "" },
     phone: { type: String, trim: true, default: "" },
     email: { type: String, trim: true, lowercase: true, default: "" },
+    linkedCustomerIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Customer" }],
+    linkedCashierIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    linkedAccountIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Account" }],
     isActive: { type: Boolean, default: true },
   },
   baseSchemaOptions

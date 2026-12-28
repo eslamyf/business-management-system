@@ -29,6 +29,7 @@ const Sales = lazyWithRetry(() => import("./pages/Sales"));
 const Purchases = lazyWithRetry(() => import("./pages/Purchases"));
 const Returns = lazyWithRetry(() => import("./pages/Returns"));
 const Accounting = lazyWithRetry(() => import("./pages/Accounting"));
+const ChartOfAccounts = lazyWithRetry(() => import("./pages/ChartOfAccounts"));
 const GeneralLedger = lazyWithRetry(() => import("./pages/GeneralLedger"));
 const Treasury = lazyWithRetry(() => import("./pages/Treasury"));
 const SalesErp = lazyWithRetry(() => import("./pages/SalesErp"));
@@ -43,6 +44,7 @@ const StockMovements = lazyWithRetry(() => import("./pages/StockMovements"));
 const StockAdjustments = lazyWithRetry(() => import("./pages/StockAdjustments"));
 const Settings = lazyWithRetry(() => import("./pages/Settings"));
 const MasterData = lazyWithRetry(() => import("./pages/MasterData"));
+const Representatives = lazyWithRetry(() => import("./pages/Representatives"));
 const PosWorkspace = lazyWithRetry(() => import("./pages/PosWorkspace"));
 
 function PageLoadingFallback({ isArabic }) {
@@ -139,6 +141,7 @@ function DashboardLayout() {
                   <Route path="/stock-adjustments/out" element={<StockAdjustments mode="OUT" />} />
                   <Route path="/expenses" element={<Expenses />} />
                   <Route path="/accounting" element={<Accounting />} />
+                  <Route path="/chart-of-accounts" element={<ChartOfAccounts />} />
                   <Route path="/general-ledger" element={<GeneralLedger />} />
                   <Route path="/treasury" element={<Treasury />} />
                   <Route path="/sales-erp" element={<SalesErp />} />
@@ -150,6 +153,7 @@ function DashboardLayout() {
                   <Route path="/crm-erp" element={<CrmAndDesigner />} />
                   <Route path="/settings" element={<Settings />} />
                   <Route path="/master-data" element={<MasterData />} />
+                  <Route path="/representatives" element={<Representatives />} />
                   <Route path="/pos-workspace" element={<PosWorkspace />} />
                   <Route path="/" element={<Navigate to={defaultHome} replace />} />
                   <Route path="*" element={<Navigate to={defaultHome} replace />} />

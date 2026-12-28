@@ -16,6 +16,7 @@ const INITIAL_FORM = {
   itemType: "stock",
   price: "",
   stock: "",
+  imageUrl: "",
 };
 
 export default function Products() {
@@ -93,6 +94,7 @@ export default function Products() {
       itemType: product.itemType || "stock",
       price: String(product.price ?? ""),
       stock: String(product.stock ?? 0),
+      imageUrl: product.imageUrl || "",
     });
     setShowModal(true);
   }
@@ -108,6 +110,33 @@ export default function Products() {
   function handleChange(e) {
     const { name, value } = e.target;
     setFormData((current) => ({ ...current, [name]: value }));
+  }
+
+  function handleImageFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast(ar ? "يرجى اختيار ملف صورة صالح." : "Please select a valid image file.", "error");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 360;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        setFormData((current) => ({ ...current, imageUrl: dataUrl }));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
   }
 
   async function handleDelete(product) {
@@ -155,7 +184,14 @@ export default function Products() {
 
     setSubmitting(true);
     try {
-      const payload = { name, category: formData.category, itemType: formData.itemType, price, stock };
+      const payload = {
+        name,
+        category: formData.category,
+        itemType: formData.itemType,
+        price,
+        stock,
+        imageUrl: String(formData.imageUrl || "").trim(),
+      };
       if (editingProduct) {
         await updateProduct(editingProduct.id, payload);
         showToast(ar ? "تم تحديث المنتج بنجاح" : "Product updated successfully", "success");
@@ -291,8 +327,16 @@ export default function Products() {
                   <tr key={product.id}>
                     <td>
                       <div className="product-name-cell">
-                        <div className="product-avatar">
-                          <AppIcon name="fa-solid fa-box" size={15} />
+                        <div className="product-avatar" style={{ overflow: "hidden" }}>
+                          {product.imageUrl ? (
+                            <img
+                              src={product.imageUrl}
+                              alt={product.name}
+                              style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }}
+                            />
+                          ) : (
+                            <AppIcon name="fa-solid fa-box" size={15} />
+                          )}
                         </div>
                         <div>
                           <strong>{product.name}</strong>
@@ -487,6 +531,51 @@ export default function Products() {
                     placeholder="0"
                     required
                   />
+                </div>
+              </div>
+
+              <div className="product-form-group">
+                <label>{ar ? "صورة الصنف (اختياري)" : "Product Image (Optional)"}</label>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                  {formData.imageUrl && (
+                    <img
+                      src={formData.imageUrl}
+                      alt={formData.name || "Preview"}
+                      style={{
+                        width: 56,
+                        height: 56,
+                        objectFit: "cover",
+                        borderRadius: 10,
+                        border: "1px solid #cbd5e1",
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+                  <div style={{ flex: 1, minWidth: 180, display: "grid", gap: "6px" }}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFileChange}
+                      style={{ fontSize: "0.82rem" }}
+                    />
+                    <input
+                      type="url"
+                      name="imageUrl"
+                      value={formData.imageUrl}
+                      onChange={handleChange}
+                      placeholder={ar ? "أو الصق رابط الصورة (URL)..." : "Or paste image URL..."}
+                    />
+                  </div>
+                  {formData.imageUrl && (
+                    <button
+                      type="button"
+                      className="product-cancel-btn"
+                      onClick={() => setFormData((c) => ({ ...c, imageUrl: "" }))}
+                      style={{ padding: "6px 10px", fontSize: "0.8rem" }}
+                    >
+                      {ar ? "حذف الصورة" : "Remove"}
+                    </button>
+                  )}
                 </div>
               </div>
 

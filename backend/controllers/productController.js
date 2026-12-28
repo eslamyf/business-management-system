@@ -40,7 +40,7 @@ async function getById(req, res, next) {
 
 async function create(req, res, next) {
   try {
-    const { name, category, price, purchasePrice, stock, minStock } = req.body || {};
+    const { name, category, itemType, price, purchasePrice, stock, minStock, imageUrl } = req.body || {};
     const trimmedName = typeof name === "string" ? name.trim() : "";
     const parsedPrice = Number(price);
     const parsedStock = Number(stock);
@@ -61,11 +61,13 @@ async function create(req, res, next) {
 
     const product = await Product.create({
       name: trimmedName,
+      itemType: itemType === "service" ? "service" : "stock",
       category: typeof category === "string" && category.trim() ? category.trim() : "Electronics",
       price: parsedPrice,
       purchasePrice: Number.isFinite(Number(purchasePrice)) && Number(purchasePrice) >= 0 ? Number(purchasePrice) : 0,
       stock: parsedStock,
       minStock: Number.isInteger(Number(minStock)) && Number(minStock) >= 0 ? Number(minStock) : 5,
+      imageUrl: typeof imageUrl === "string" ? imageUrl.trim() : "",
       createdBy: req.user?._id,
     });
 
@@ -109,7 +111,7 @@ async function update(req, res, next) {
       throw new AppError("Product not found", 404, "PRODUCT_NOT_FOUND");
     }
 
-    const { name, category, price, purchasePrice, stock, minStock } = req.body || {};
+    const { name, category, itemType, price, purchasePrice, stock, minStock, imageUrl } = req.body || {};
     const trimmedName = typeof name === "string" ? name.trim() : product.name;
     const parsedPrice = price !== undefined ? Number(price) : product.price;
     const newStock = stock !== undefined ? Number(stock) : product.stock;
@@ -142,6 +144,12 @@ async function update(req, res, next) {
     product.stock = newStock;
     if (minStock !== undefined && Number.isInteger(Number(minStock)) && Number(minStock) >= 0) {
       product.minStock = Number(minStock);
+    }
+    if (itemType === "service" || itemType === "stock") {
+      product.itemType = itemType;
+    }
+    if (typeof imageUrl === "string") {
+      product.imageUrl = imageUrl.trim();
     }
 
     await product.save();

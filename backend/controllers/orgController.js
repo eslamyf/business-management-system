@@ -466,7 +466,11 @@ async function deleteUser(req, res, next) {
 async function listRepresentatives(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
-    const items = await Representative.find({ companyId }).sort({ code: 1 });
+    const items = await Representative.find({ companyId })
+      .populate("linkedCustomerIds", "name phone email")
+      .populate("linkedCashierIds", "name email role")
+      .populate("linkedAccountIds", "code nameAr nameEn")
+      .sort({ code: 1 });
     res.json(items);
   } catch (error) {
     next(error);
@@ -476,8 +480,101 @@ async function listRepresentatives(req, res, next) {
 async function createRepresentative(req, res, next) {
   try {
     const companyId = await resolveCompanyId(req);
-    const item = await Representative.create({ ...req.body, companyId });
-    res.status(201).json(item);
+    const payload = {
+      companyId,
+      code: String(req.body.code || "").trim().toUpperCase(),
+      nameAr: String(req.body.nameAr || "").trim(),
+      nameEn: String(req.body.nameEn || "").trim(),
+      phone: String(req.body.phone || "").trim(),
+      email: String(req.body.email || "").trim().toLowerCase(),
+      linkedCustomerIds: Array.isArray(req.body.linkedCustomerIds) ? req.body.linkedCustomerIds : [],
+      linkedCashierIds: Array.isArray(req.body.linkedCashierIds) ? req.body.linkedCashierIds : [],
+      linkedAccountIds: Array.isArray(req.body.linkedAccountIds) ? req.body.linkedAccountIds : [],
+      isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
+    };
+    const item = await Representative.create(payload);
+    if (payload.linkedCashierIds.length > 0) {
+      await User.updateMany(
+        { _id: { $in: payload.linkedCashierIds } },
+        { $set: { representativeId: item._id } }
+      );
+    }
+    const populated = await Representative.findById(item._id)
+      .populate("linkedCustomerIds", "name phone email")
+      .populate("linkedCashierIds", "name email role")
+      .populate("linkedAccountIds", "code nameAr nameEn");
+    res.status(201).json(populated);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateRepresentative(req, res, next) {
+  try {
+    const companyId = await resolveCompanyId(req);
+    const item = await Representative.findOne({ _id: req.params.id, companyId });
+    if (!item) {
+      throw new AppError("Representative not found", 404, "REPRESENTATIVE_NOT_FOUND");
+    }
+
+    if (typeof req.body.code === "string" && req.body.code.trim()) {
+      item.code = req.body.code.trim().toUpperCase();
+    }
+    if (typeof req.body.nameAr === "string" && req.body.nameAr.trim()) {
+      item.nameAr = req.body.nameAr.trim();
+    }
+    if (typeof req.body.nameEn === "string") {
+      item.nameEn = req.body.nameEn.trim();
+    }
+    if (typeof req.body.phone === "string") {
+      item.phone = req.body.phone.trim();
+    }
+    if (typeof req.body.email === "string") {
+      item.email = req.body.email.trim().toLowerCase();
+    }
+    if (typeof req.body.isActive === "boolean") {
+      item.isActive = req.body.isActive;
+    }
+    if (Array.isArray(req.body.linkedCustomerIds)) {
+      item.linkedCustomerIds = req.body.linkedCustomerIds;
+    }
+    if (Array.isArray(req.body.linkedAccountIds)) {
+      item.linkedAccountIds = req.body.linkedAccountIds;
+    }
+    if (Array.isArray(req.body.linkedCashierIds)) {
+      item.linkedCashierIds = req.body.linkedCashierIds;
+      await User.updateMany(
+        { representativeId: item._id, _id: { $nin: item.linkedCashierIds } },
+        { $set: { representativeId: null } }
+      );
+      if (item.linkedCashierIds.length > 0) {
+        await User.updateMany(
+          { _id: { $in: item.linkedCashierIds } },
+          { $set: { representativeId: item._id } }
+        );
+      }
+    }
+
+    await item.save();
+    const populated = await Representative.findById(item._id)
+      .populate("linkedCustomerIds", "name phone email")
+      .populate("linkedCashierIds", "name email role")
+      .populate("linkedAccountIds", "code nameAr nameEn");
+    res.json(populated);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function deleteRepresentative(req, res, next) {
+  try {
+    const companyId = await resolveCompanyId(req);
+    const item = await Representative.findOneAndDelete({ _id: req.params.id, companyId });
+    if (!item) {
+      throw new AppError("Representative not found", 404, "REPRESENTATIVE_NOT_FOUND");
+    }
+    await User.updateMany({ representativeId: item._id }, { $set: { representativeId: null } });
+    res.json({ message: "Representative deleted successfully", deletedId: String(item._id) });
   } catch (error) {
     next(error);
   }
@@ -505,4 +602,6 @@ module.exports = {
   deleteUser,
   listRepresentatives,
   createRepresentative,
+  updateRepresentative,
+  deleteRepresentative,
 };

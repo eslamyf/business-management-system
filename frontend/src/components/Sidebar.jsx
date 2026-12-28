@@ -133,6 +133,7 @@ function Sidebar({ isOpen = false, onClose }) {
         icon: "fa-landmark",
         items: [
           { path: "/general-ledger", icon: "generalLedger", label: isArabic ? "المحاسبة العامة" : "General Ledger" },
+          { path: "/chart-of-accounts", icon: "accounting", label: isArabic ? "دليل الحسابات" : "Chart of Accounts" },
           { path: "/treasury", icon: "treasury", label: isArabic ? "الصندوق والبنوك والسندات" : "Cash, Banks & Vouchers" },
           { path: "/tax-eta", icon: "taxEta", label: isArabic ? "الضرائب و ETA" : "Taxes & ETA" },
           { path: "/reports", icon: "reports", label: isArabic ? "التقارير المالية (EAS)" : "Financial Reports" },
@@ -149,6 +150,7 @@ function Sidebar({ isOpen = false, onClose }) {
           { path: "/sales-erp", icon: "salesErp", label: isArabic ? "المبيعات الضريبية و POS" : "Tax Sales & POS" },
           { path: "/sales", icon: "sales", label: isArabic ? "المبيعات السريعة" : "Quick Sales" },
           { path: "/customers", icon: "customers", label: isArabic ? "العملاء" : "Customers" },
+          { path: "/representatives", icon: "masterData", label: isArabic ? "المناديب" : "Representatives" },
           { path: "/returns", icon: "returns", label: isArabic ? "المرتجعات" : "Returns" },
         ],
       },

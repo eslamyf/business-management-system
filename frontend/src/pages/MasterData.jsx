@@ -107,6 +107,51 @@ const FEATURE_GROUPS = [
 
 const BASIC_PRESET_PERMS = FEATURE_GROUPS[0].items.flatMap((i) => i.perms);
 
+const DEPARTMENT_PERMISSION_SECTIONS = [
+  {
+    id: "admin",
+    ar: "الإدارة والنظام",
+    en: "Administration & System",
+    prefixes: ["org.", "settings."],
+  },
+  {
+    id: "accounting",
+    ar: "المحاسبة والتقارير",
+    en: "Accounting & Reports",
+    prefixes: ["accounting."],
+  },
+  {
+    id: "treasury",
+    ar: "الخزينة والبنوك والمصروفات",
+    en: "Treasury & Expenses",
+    prefixes: ["treasury.", "expenses."],
+  },
+  {
+    id: "sales",
+    ar: "المبيعات والعملاء ونقاط البيع",
+    en: "Sales, POS & Customers",
+    prefixes: ["sales.", "pos.", "customers.", "returns.", "crm."],
+  },
+  {
+    id: "inventory",
+    ar: "المشتريات والمخازن",
+    en: "Purchasing & Inventory",
+    prefixes: ["purchases.", "inventory."],
+  },
+  {
+    id: "hr_assets",
+    ar: "الموارد البشرية والأصول والمشاريع",
+    en: "HR, Assets & Projects",
+    prefixes: ["hr.", "assets.", "projects."],
+  },
+  {
+    id: "portal",
+    ar: "بوابة العميل",
+    en: "Customer Portal",
+    prefixes: ["portal."],
+  },
+];
+
 export default function MasterData() {
   const { language } = useLanguage();
   const ar = language === "ar";
@@ -124,6 +169,9 @@ export default function MasterData() {
   const [form, setForm] = useState({});
   const [editingRole, setEditingRole] = useState(null);
   const [savingRole, setSavingRole] = useState(false);
+  const [showNewRole, setShowNewRole] = useState(false);
+  const [newRole, setNewRole] = useState({ code: "", nameAr: "", nameEn: "", description: "" });
+  const [creatingRole, setCreatingRole] = useState(false);
   const [editingUserFeatures, setEditingUserFeatures] = useState(null);
   const [savingUserFeatures, setSavingUserFeatures] = useState(false);
 
@@ -177,6 +225,44 @@ export default function MasterData() {
       active = false;
     };
   }, [applyMasterData, ar, fetchMasterData, toast]);
+
+  async function handleCreateRole(e) {
+    e.preventDefault();
+    if (!newRole.code.trim() || !newRole.nameAr.trim()) return;
+    setCreatingRole(true);
+    try {
+      const { data } = await api.post("/org/roles", {
+        code: newRole.code.trim().toLowerCase(),
+        nameAr: newRole.nameAr.trim(),
+        nameEn: (newRole.nameEn || newRole.nameAr).trim(),
+        description: newRole.description.trim(),
+        permissions: [],
+      });
+      toast.success(ar ? "تم إنشاء القسم / المجموعة بنجاح" : "Department role created");
+      setNewRole({ code: "", nameAr: "", nameEn: "", description: "" });
+      setShowNewRole(false);
+      await reload();
+      if (data) setEditingRole(data);
+    } catch (err) {
+      toast.error(getLocalizedError(err, ar));
+    } finally {
+      setCreatingRole(false);
+    }
+  }
+
+  function toggleSectionPermissions(sectionPerms) {
+    if (!editingRole) return;
+    setEditingRole((prev) => {
+      const set = new Set(prev.permissions || []);
+      const allSelected = sectionPerms.every((p) => set.has(p));
+      if (allSelected) {
+        sectionPerms.forEach((p) => set.delete(p));
+      } else {
+        sectionPerms.forEach((p) => set.add(p));
+      }
+      return { ...prev, permissions: Array.from(set) };
+    });
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -354,16 +440,78 @@ export default function MasterData() {
         <>
           {/* Work Groups & Granular Permissions Editor */}
           <section className="panel" style={{ marginBottom: 18 }}>
-            <div className="panel-heading">
+            <div className="panel-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
               <div>
-                <h3>{ar ? "مجموعات العمل والصلاحيات التفصيلية" : "Work Groups & Granular Permissions"}</h3>
+                <h3>{ar ? "صلاحيات الأقسام ومجموعات العمل" : "Department Roles & Granular Permissions"}</h3>
                 <p>
                   {ar
-                    ? "اضغط «تعديل الصلاحيات» أمام أي مجموعة لتحديد الشاشات والعمليات المسموحة لها بدقة."
-                    : "Click 'Edit Permissions' on any work group to customize what they can access."}
+                    ? "إدارة صلاحيات جميع الأقسام (الإدارة، المحاسبة، المبيعات، الكاشير، المشتريات، المخازن، الموارد البشرية...) أو إضافة قسم جديد."
+                    : "Manage permissions for all departments (Admin, Accounting, Sales, Cashier, Purchasing, HR...) or add a new department."}
                 </p>
               </div>
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => setShowNewRole((v) => !v)}
+              >
+                <AppIcon name="fa-solid fa-plus" size={14} />
+                <span>{ar ? "إضافة قسم / مجموعة" : "Add Department"}</span>
+              </button>
             </div>
+
+            {showNewRole && (
+              <form
+                onSubmit={handleCreateRole}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                  gap: 10,
+                  padding: 14,
+                  marginBottom: 14,
+                  borderRadius: 12,
+                  background: "#f8fafc",
+                  border: "1px solid #cbd5e1",
+                }}
+              >
+                <label className="customer-form-group">
+                  <span>{ar ? "كود القسم (إنجليزي)" : "Department Code"}</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. sales_dept"
+                    value={newRole.code}
+                    onChange={(e) => setNewRole((p) => ({ ...p, code: e.target.value }))}
+                    required
+                  />
+                </label>
+                <label className="customer-form-group">
+                  <span>{ar ? "اسم القسم (عربي)" : "Name (AR)"}</span>
+                  <input
+                    type="text"
+                    placeholder={ar ? "مثال: قسم المبيعات" : "Sales Dept"}
+                    value={newRole.nameAr}
+                    onChange={(e) => setNewRole((p) => ({ ...p, nameAr: e.target.value }))}
+                    required
+                  />
+                </label>
+                <label className="customer-form-group">
+                  <span>{ar ? "اسم القسم (إنجليزي)" : "Name (EN)"}</span>
+                  <input
+                    type="text"
+                    placeholder="Sales Department"
+                    value={newRole.nameEn}
+                    onChange={(e) => setNewRole((p) => ({ ...p, nameEn: e.target.value }))}
+                  />
+                </label>
+                <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
+                  <button type="submit" className="primary-btn" disabled={creatingRole}>
+                    {creatingRole ? (ar ? "جاري الحفظ..." : "Saving...") : ar ? "حفظ" : "Save"}
+                  </button>
+                  <button type="button" className="secondary-btn" onClick={() => setShowNewRole(false)}>
+                    {ar ? "إلغاء" : "Cancel"}
+                  </button>
+                </div>
+              </form>
+            )}
 
             <div className="table-wrapper">
               <table className="data-table">
@@ -451,37 +599,81 @@ export default function MasterData() {
                   </div>
                 </div>
 
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
-                    gap: 8,
-                  }}
-                >
-                  {permissionCatalog.map((perm) => {
-                    const checked = (editingRole.permissions || []).includes(perm);
+                <div style={{ display: "grid", gap: 12 }}>
+                  {DEPARTMENT_PERMISSION_SECTIONS.map((section) => {
+                    const sectionPerms = permissionCatalog.filter((perm) =>
+                      section.prefixes.some((prefix) => perm.startsWith(prefix))
+                    );
+                    if (sectionPerms.length === 0) return null;
+                    const allSelected = sectionPerms.every((p) => (editingRole.permissions || []).includes(p));
                     return (
-                      <label
-                        key={perm}
+                      <div
+                        key={section.id}
                         style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 8,
-                          padding: "8px 10px",
-                          background: checked ? "#ecfdf5" : "#fff",
-                          border: `1px solid ${checked ? "#10b981" : "#e2e8f0"}`,
-                          borderRadius: 8,
-                          cursor: "pointer",
-                          fontSize: 13,
+                          padding: 12,
+                          borderRadius: 10,
+                          background: "#ffffff",
+                          border: "1px solid #e2e8f0",
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleRolePermission(perm)}
-                        />
-                        <span>{ar ? PERMISSION_LABELS_AR[perm] || perm : perm}</span>
-                      </label>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            marginBottom: 8,
+                            gap: 8,
+                          }}
+                        >
+                          <strong style={{ fontSize: 13.5, color: "#0f172a" }}>
+                            {ar ? section.ar : section.en}
+                          </strong>
+                          <button
+                            type="button"
+                            className="pagination-btn"
+                            onClick={() => toggleSectionPermissions(sectionPerms)}
+                            style={{ fontSize: 12, padding: "4px 10px", minHeight: 28 }}
+                          >
+                            {allSelected
+                              ? ar ? "إلغاء الكل" : "Deselect All"
+                              : ar ? "تحديد الكل" : "Select All"}
+                          </button>
+                        </div>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                            gap: 8,
+                          }}
+                        >
+                          {sectionPerms.map((perm) => {
+                            const checked = (editingRole.permissions || []).includes(perm);
+                            return (
+                              <label
+                                key={perm}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 8,
+                                  padding: "7px 10px",
+                                  background: checked ? "#ecfdf5" : "#f8fafc",
+                                  border: `1px solid ${checked ? "#10b981" : "#e2e8f0"}`,
+                                  borderRadius: 8,
+                                  cursor: "pointer",
+                                  fontSize: 13,
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleRolePermission(perm)}
+                                />
+                                <span>{ar ? PERMISSION_LABELS_AR[perm] || perm : perm}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -613,6 +805,7 @@ export default function MasterData() {
                   <th>{ar ? "الاسم" : "Name"}</th>
                   <th>{ar ? "البريد الإلكتروني" : "Email"}</th>
                   <th>{ar ? "نوع الحساب / الصلاحية" : "Role"}</th>
+                  <th>{ar ? "القسم / المجموعة" : "Department"}</th>
                   <th>{ar ? "المندوب / العميل المرتبط" : "Linked Entity"}</th>
                   <th>{ar ? "المميزات الظاهرة" : "Visible Features"}</th>
                   <th>{ar ? "الحالة" : "Status"}</th>
@@ -634,6 +827,20 @@ export default function MasterData() {
                         {Object.entries(ROLE_LABELS).map(([roleKey, labels]) => (
                           <option key={roleKey} value={roleKey}>
                             {ar ? labels.ar : labels.en}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        className="form-input"
+                        value={u.roleId?._id || u.roleId?.id || (typeof u.roleId === "string" ? u.roleId : "") || ""}
+                        onChange={(e) => handleQuickUserUpdate(u, { roleId: e.target.value || null })}
+                      >
+                        <option value="">{ar ? "— افتراضي —" : "— Default —"}</option>
+                        {roles.map((r) => (
+                          <option key={r.id || r._id} value={r.id || r._id}>
+                            {ar ? r.nameAr : r.nameEn}
                           </option>
                         ))}
                       </select>

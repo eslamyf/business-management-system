@@ -171,7 +171,7 @@ export default function Login() {
             </li>
             <li>
               <AppIcon name="fa-solid fa-circle-check" size={15} />
-              <span>{ar ? "صلاحيات للمدير والمحاسب والموظفين" : "Role-based access control & audit trail"}</span>
+              <span>{ar ? "صلاحيات لجميع الأقسام (الإدارة، المحاسبة، المبيعات...)" : "Permissions for all departments (Admin, Accounting, Sales...)"}</span>
             </li>
           </ul>
         </aside>

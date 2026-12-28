@@ -119,6 +119,14 @@ export const ROUTE_ACCESS_RULES = {
     excludeRoles: ["customer"],
     anyPermissions: ["accounting.coa.view", "accounting.journals.view"],
   },
+  "/chart-of-accounts": {
+    excludeRoles: ["customer"],
+    anyPermissions: ["accounting.coa.view", "accounting.coa.manage"],
+  },
+  "/representatives": {
+    excludeRoles: ["customer"],
+    anyPermissions: ["org.roles.view", "org.roles.manage", "sales.view", "sales.manage", "pos.use"],
+  },
   "/treasury": {
     excludeRoles: ["customer"],
     anyPermissions: ["treasury.vouchers.view", "treasury.checks.manage"],

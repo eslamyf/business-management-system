@@ -36,7 +36,9 @@ router.put("/users/:id", requirePermission("org.roles.manage"), ctrl.updateUser)
 router.delete("/users/:id", requirePermission("org.roles.manage"), ctrl.deleteUser);
 
 router.get("/representatives", requirePermission("org.roles.view", "pos.use", "sales.view"), ctrl.listRepresentatives);
-router.post("/representatives", requirePermission("org.roles.manage"), ctrl.createRepresentative);
+router.post("/representatives", requirePermission("org.roles.manage", "sales.manage"), ctrl.createRepresentative);
+router.put("/representatives/:id", requirePermission("org.roles.manage", "sales.manage"), ctrl.updateRepresentative);
+router.delete("/representatives/:id", requirePermission("org.roles.manage", "sales.manage"), ctrl.deleteRepresentative);
 
 router.get("/audit-logs", requirePermission("org.audit.view"), ctrl.listAuditLogs);
 

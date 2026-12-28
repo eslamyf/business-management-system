@@ -40,7 +40,7 @@ async function listAccounts(req, res, next) {
       req.serverTiming ? req.serverTiming.measure("db", fn, "MongoDB CoA") : fn();
     const rawAccounts = await runDb(() =>
       Account.find(filter)
-        .select("code nameAr nameEn type normalBalance parentId parentCode level isPostable isActive currency subledgerType isSystem")
+        .select("code nameAr nameEn type normalBalance parentId parentCode level isPostable isActive currency subledgerType isSystem notes")
         .sort({ code: 1 })
         .lean()
     );
@@ -138,8 +138,20 @@ async function updateAccount(req, res, next) {
     if (req.body.nameAr !== undefined) account.nameAr = String(req.body.nameAr).trim();
     if (req.body.nameEn !== undefined) account.nameEn = String(req.body.nameEn).trim();
     if (req.body.notes !== undefined) account.notes = String(req.body.notes).trim();
-    if (req.body.isActive !== undefined && !account.isSystem) {
-      account.isActive = Boolean(req.body.isActive);
+    if (!account.isSystem) {
+      if (req.body.type && Account.ACCOUNT_TYPES.includes(req.body.type)) {
+        account.type = req.body.type;
+        account.normalBalance = Account.defaultNormalBalance(req.body.type);
+      }
+      if (req.body.currency !== undefined) {
+        account.currency = String(req.body.currency || "EGP").toUpperCase();
+      }
+      if (req.body.isPostable !== undefined) {
+        account.isPostable = Boolean(req.body.isPostable);
+      }
+      if (req.body.isActive !== undefined) {
+        account.isActive = Boolean(req.body.isActive);
+      }
     }
 
     await account.save();

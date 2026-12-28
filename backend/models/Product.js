@@ -51,6 +51,7 @@ const productSchema = new mongoose.Schema(
     taxable: { type: Boolean, default: true },
     vatRate: { type: Number, min: 0, max: 100, default: 14 },
     averageCost: { type: Number, min: 0, default: 0 },
+    imageUrl: { type: String, trim: true, default: "" },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
