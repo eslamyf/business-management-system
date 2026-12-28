@@ -320,7 +320,6 @@ export default function Returns() {
       {showModal && (
         <div
           className="sales-modal-overlay"
-          onClick={closeModal}
           role="dialog"
           aria-modal="true"
           aria-label={ar ? "تسجيل مرتجع جديد" : "Create Sales Return"}

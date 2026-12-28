@@ -433,7 +433,6 @@ export default function Products() {
       {showModal && (
         <div
           className="product-modal-overlay"
-          onClick={closeModal}
           role="dialog"
           aria-modal="true"
           aria-label={

@@ -1061,7 +1061,8 @@ export default function MasterData() {
       {editingUserFeatures && (
         <div
           className="modal-overlay"
-          onClick={() => !savingUserFeatures && setEditingUserFeatures(null)}
+          role="dialog"
+          aria-modal="true"
         >
           <div
             className="modal-card"

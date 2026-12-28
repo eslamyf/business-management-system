@@ -776,7 +776,8 @@ export default function PosWorkspace() {
           {showOpenModal && (
             <div
               className="modal-overlay"
-              onClick={() => !submitting && setShowOpenModal(false)}
+              role="dialog"
+              aria-modal="true"
             >
               <form
                 onSubmit={openShift}

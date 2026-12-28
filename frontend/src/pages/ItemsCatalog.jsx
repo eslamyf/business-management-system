@@ -462,7 +462,8 @@ export default function ItemsCatalog() {
       {showModal && (
         <div
           className="modal-overlay"
-          onClick={() => !submitting && setShowModal(false)}
+          role="dialog"
+          aria-modal="true"
           style={{
             position: "fixed",
             inset: 0,

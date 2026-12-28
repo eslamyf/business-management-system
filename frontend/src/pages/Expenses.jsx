@@ -548,7 +548,6 @@ export default function Expenses() {
       {showModal && (
         <div
           className="expenses-modal-overlay"
-          onClick={closeModal}
           role="dialog"
           aria-modal="true"
           aria-label={

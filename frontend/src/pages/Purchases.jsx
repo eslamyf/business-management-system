@@ -585,7 +585,6 @@ function Purchases() {
       {showModal && (
         <div
           className="purchases-modal-overlay"
-          onClick={closeModal}
           role="dialog"
           aria-modal="true"
           aria-label={

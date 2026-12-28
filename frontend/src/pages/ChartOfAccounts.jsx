@@ -375,10 +375,9 @@ export default function ChartOfAccounts() {
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => !submitting && setShowModal(false)}>
+        <div className="modal-overlay" role="dialog" aria-modal="true">
           <div
             className="modal-card"
-            onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: "560px", width: "95%", textAlign: "start" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
@@ -403,7 +402,7 @@ export default function ChartOfAccounts() {
                   <span>{ar ? "كود الحساب *" : "Account Code *"}</span>
                   <input
                     type="text"
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.code}
                     disabled={Boolean(editingAccount)}
                     onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
@@ -415,7 +414,7 @@ export default function ChartOfAccounts() {
                 <label className="customer-form-group">
                   <span>{ar ? "التصنيف *" : "Account Type *"}</span>
                   <select
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.type}
                     disabled={Boolean(editingAccount?.isSystem)}
                     onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
@@ -433,7 +432,7 @@ export default function ChartOfAccounts() {
                 <span>{ar ? "اسم الحساب (بالعربي) *" : "Account Name (AR) *"}</span>
                 <input
                   type="text"
-                  className="form-input"
+                  style={{ textAlign: "start" }}
                   value={form.nameAr}
                   onChange={(e) => setForm((p) => ({ ...p, nameAr: e.target.value }))}
                   required
@@ -444,7 +443,7 @@ export default function ChartOfAccounts() {
                 <span>{ar ? "اسم الحساب (بالإنجليزي)" : "Account Name (EN)"}</span>
                 <input
                   type="text"
-                  className="form-input"
+                  style={{ textAlign: "start" }}
                   value={form.nameEn}
                   onChange={(e) => setForm((p) => ({ ...p, nameEn: e.target.value }))}
                 />
@@ -454,7 +453,7 @@ export default function ChartOfAccounts() {
                 <label className="customer-form-group">
                   <span>{ar ? "الحساب الأب (اختياري)" : "Parent Header Account (Optional)"}</span>
                   <select
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.parentId}
                     onChange={(e) => setForm((p) => ({ ...p, parentId: e.target.value }))}
                   >
@@ -473,7 +472,7 @@ export default function ChartOfAccounts() {
                   <span>{ar ? "العملة" : "Currency"}</span>
                   <input
                     type="text"
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.currency}
                     disabled={Boolean(editingAccount?.isSystem)}
                     onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))}
@@ -506,7 +505,7 @@ export default function ChartOfAccounts() {
                 <span>{ar ? "ملاحظات" : "Notes"}</span>
                 <input
                   type="text"
-                  className="form-input"
+                  style={{ textAlign: "start" }}
                   value={form.notes}
                   onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
                 />

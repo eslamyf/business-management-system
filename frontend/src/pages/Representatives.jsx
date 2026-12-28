@@ -393,10 +393,9 @@ export default function Representatives() {
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => !submitting && setShowModal(false)}>
+        <div className="modal-overlay" role="dialog" aria-modal="true">
           <div
             className="modal-card"
-            onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: "640px", width: "95%", maxHeight: "90vh", overflowY: "auto", textAlign: "start" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
@@ -416,7 +415,7 @@ export default function Representatives() {
                   <span>{ar ? "كود المندوب *" : "Code *"}</span>
                   <input
                     type="text"
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.code}
                     onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
                     placeholder="REP-01"
@@ -427,7 +426,7 @@ export default function Representatives() {
                   <span>{ar ? "اسم المندوب (عربي) *" : "Name (AR) *"}</span>
                   <input
                     type="text"
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.nameAr}
                     onChange={(e) => setForm((p) => ({ ...p, nameAr: e.target.value }))}
                     required
@@ -440,7 +439,7 @@ export default function Representatives() {
                   <span>{ar ? "رقم الهاتف" : "Phone"}</span>
                   <input
                     type="text"
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.phone}
                     onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
                   />
@@ -449,7 +448,7 @@ export default function Representatives() {
                   <span>{ar ? "البريد الإلكتروني" : "Email"}</span>
                   <input
                     type="email"
-                    className="form-input"
+                    style={{ textAlign: "start" }}
                     value={form.email}
                     onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                   />

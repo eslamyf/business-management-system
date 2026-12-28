@@ -393,7 +393,6 @@ export default function Customers() {
       {viewingCustomer && (
         <div
           className="customer-modal-overlay"
-          onClick={closeDetails}
           role="dialog"
           aria-modal="true"
           aria-label={ar ? "تفاصيل العميل" : "Customer Details"}
@@ -572,7 +571,6 @@ export default function Customers() {
       {showModal && (
         <div
           className="customer-modal-overlay"
-          onClick={closeModal}
           role="dialog"
           aria-modal="true"
           aria-label={
